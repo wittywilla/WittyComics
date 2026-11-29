@@ -3,7 +3,13 @@
 What changed in WittyComics, newest first. What changed before it had a repository of its own is in the
 [WittyMediaServer changelog](https://github.com/wittywilla/WittyMediaServer/blob/master/CHANGELOG.md).
 
-## Unreleased (0.9 line)
+## 0.5.0
+
+### What's new
+
+- **Made for WittyMediaServer 0.9.** Module API 6, built with WittyModule 0.6.0, for servers 0.9.0-alpha to 0.9.x. Servers 0.8.x keep the 0.4.x line.
+
+### Changed and fixed
 
 - **The Scroll layout works with a keyboard and a TV remote** (#19): Down and Up move a little, Page Down, Page Up, space and a remote's Channel buttons most of a screen, Home and End to the ends. The strip takes the keys as soon as it shows, and presses in quick succession add up instead of cutting each other short.
 - **A page the server can't read says so,** with Try again, instead of a blank screen and a turning circle (#19). A comic with no pages at all says so, with Close.
@@ -12,7 +18,7 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 - **In TV mode** the close button's tooltip doesn't name the Esc key.
 - **Scrolling a long strip does less work:** where the reader is is worked out at most once a frame, not on every scroll event.
 
-## Developer notes for the 0.9 line
+### Developer notes
 
 - `stripKeys.ts` (`stripMove`) maps a key to how far the strip moves; tested in `stripKeys.test.mjs`, now part of `npm test` (with `--experimental-strip-types` for Node 22).
 > @wittywilla/wittycomics@0.4.3 test
@@ -53,7 +59,6 @@ write-sdui: sdui.json is fine for wittycomics
 ## 0.4.1
 
 - The first release on module API 5. The tag v0.4.0 was made before these build changes and was never published.
-
 
 - Built on WittyModule 0.5.4 and module API 5: its workflows and SDUI kit are WittyModule 0.5.4's.
 - **WittyComics 0.4.0: module API 5.** `integration.json` claims the `cbz` format with the readers hook (`web.readers`), and the bundle exports `register(host)`, which hands the app the reader for it (`{ readers: { cbz: … } }`). The app finds a reader by what the modules in use claim, loading WittyInk first; it no longer keeps a map of formats to readers of its own. The default export stays, for apps that embed the reader (WittyReader).
