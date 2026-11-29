@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Field, IconBack, IconNext, IconPrev, IconSettings, Range, settingEnum, Sheet, useHost } from '@wittywilla/wittyink'
 import './comics.css'
+import { stripMove } from './stripKeys'
 
 // Comics and manga page by page: one page, a two-page spread or a vertical
 // strip; left-to-right or right-to-left; fit to height or width.
@@ -26,6 +27,8 @@ import './comics.css'
 type Prefs = { mode: 'single' | 'double' | 'strip'; dir: 'ltr' | 'rtl'; fit: 'height' | 'width' }
 const DEF: Prefs = { mode: 'single', dir: 'ltr', fit: 'height' }
 const key = (k: string) => `wms.reader.${k}`
+const onTv = () => document.documentElement.classList.contains('tv-mode')
+const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 // A comic's own choices first; then, for one never opened here, the profile's settings
 // (sdui.json) when the host keeps them; then what the comic says about itself.
 const load = (k: string, reading: string, v?: Record<string, unknown>): Prefs => {
@@ -60,7 +63,20 @@ export default function ComicReader() {
   const src = (n: number) => host.comic!.pageUrl(n)
   // A page that can't be shown goes to the host's log, once per page.
   const reported = useRef(new Set<number>())
-  const broken = (n: number) => { if (!reported.current.has(n)) { reported.current.add(n); host.report?.('warn', 'a comic page could not be shown', { page: String(n + 1) }) } }
+  const [failed, setFailed] = useState<ReadonlySet<number>>(new Set())
+  const [tries, setTries] = useState(0)
+  const broken = (n: number) => {
+    setFailed((f) => (f.has(n) ? f : new Set(f).add(n)))
+    if (!reported.current.has(n)) { reported.current.add(n); host.report?.('warn', 'a comic page could not be shown', { page: String(n + 1) }) }
+  }
+  const retry = (e: React.MouseEvent) => { e.stopPropagation(); setFailed(new Set()); setTries((t) => t + 1) }
+  const missing = (n: number) => (
+    <div key={`missing-${n}`} className="comic-missing" role="img" aria-label={`Page ${n + 1} can't be shown`}>
+      <b>Page {n + 1} can't be shown</b>
+      <span>The server couldn't read this page from the comic.</span>
+      <button type="button" className="btn sm" onClick={retry}>Try again</button>
+    </div>
+  )
   const setPrefs = (v: Partial<Prefs>) => { const n = { ...p, ...v }; setP(n); try { localStorage.setItem(key(host.key), JSON.stringify(n)) } catch { /* ignore */ } }
   const go = useCallback((d: number) => setPage((x) => Math.max(0, Math.min(pages - 1, (d !== 1 && d !== -1 && x > 0 && x % 2 === 0 ? x - 1 : x) + d))), [pages])
   const saved = useRef(-1)
@@ -72,9 +88,22 @@ export default function ComicReader() {
     const onKey = (e: KeyboardEvent) => {
       const fwd = p.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = p.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
       if (['Escape', 'GoBack', 'BrowserBack', 'Back', 'XF86Back'].includes(e.key)) { e.preventDefault(); if (settings) setSettings(false); else close() }
-      else if (p.mode === 'strip') return
-      else if (e.key === fwd || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(step) }
-      else if (e.key === back || e.key === 'PageUp') { e.preventDefault(); go(-step) }
+      else if (settings) return
+      else if (p.mode === 'strip') {
+        const by = stripMove(e.key, window.innerHeight), el = strip.current
+        if (by === null || !el) return
+        e.preventDefault()
+        // From where a smooth scroll still on its way is heading: a new one replaces it, so
+        // presses in quick succession (a held remote button) would otherwise lose distance.
+        // End: to the last page itself, as the pages above it may still be loading and growing.
+        if (by === Infinity) { el.lastElementChild?.scrollIntoView({ block: 'end', behavior: smooth() }); aim.current = { top: 0, at: 0 }; return }
+        const from = Date.now() - aim.current.at < 500 ? aim.current.top : el.scrollTop
+        const top = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, by === -Infinity ? 0 : from + by))
+        aim.current = { top, at: Date.now() }
+        el.scrollTo({ top, behavior: smooth() })
+      }
+      else if (e.key === fwd || e.key === ' ' || e.key === 'PageDown' || e.key === 'ChannelDown') { e.preventDefault(); go(step) }
+      else if (e.key === back || e.key === 'PageUp' || e.key === 'ChannelUp') { e.preventDefault(); go(-step) }
       else if (e.key === 'Home') setPage(0)
       else if (e.key === 'End') setPage(pages - 1)
     }
@@ -90,19 +119,41 @@ export default function ComicReader() {
   // Swipes on touch screens.
   const touch = useRef<number | null>(null)
   const strip = useRef<HTMLDivElement | null>(null)
+  const aim = useRef({ top: 0, at: 0 }) // where the last key sent the strip, and when
+  // At most once a frame: a scroll sends dozens of events a second, and each look at where the
+  // pages are makes the browser lay the strip out, which a slow device feels on a long comic.
+  const frame = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
   const onStripScroll = () => {
-    const imgs = Array.from(strip.current?.querySelectorAll('img') || [])
-    const i = imgs.findIndex((im) => im.getBoundingClientRect().bottom > window.innerHeight / 2)
-    if (i >= 0) { save(i); setPage(i) }
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      const pagesEls = Array.from(strip.current?.children || [])
+      const i = pagesEls.findIndex((el) => el.getBoundingClientRect().bottom > window.innerHeight / 2)
+      if (i >= 0) { save(i); setPage(i) }
+    })
   }
-  useEffect(() => { if (p.mode === 'strip') strip.current?.querySelectorAll('img')[page]?.scrollIntoView() }, [p.mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The strip takes the keys and the remote's arrows as soon as it shows.
+  useEffect(() => { if (p.mode === 'strip') { strip.current?.children[page]?.scrollIntoView(); strip.current?.focus({ preventScroll: true }) } }, [p.mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (pages <= 0) {
+    return (
+      <div className="reader comic">
+        <div className="comic-missing whole" role="alert">
+          <b>This comic has no pages that can be shown</b>
+          <span>The file may be damaged, or hold no pictures the server can read.</span>
+          <button type="button" className="btn" onClick={close} autoFocus>Close</button>
+        </div>
+      </div>
+    )
+  }
   const shown = p.mode === 'double' && first > 0 ? [first, first + 1].filter((n) => n < pages) : [page]
   if (p.dir === 'rtl') shown.reverse()
   return (
     <div className={'reader comic fit-' + p.fit} onMouseMove={poke}>
       {p.mode === 'strip' ? (
-        <div className="comic-strip" ref={strip} onScroll={onStripScroll} onClick={() => setBar((b) => !b)}>
-          {Array.from({ length: pages }, (_, n) => <img key={n} src={src(n)} alt={`Page ${n + 1}`} loading={Math.abs(n - page) < 3 ? 'eager' : 'lazy'} onError={() => broken(n)} />)}
+        <div className="comic-strip" ref={strip} tabIndex={0} aria-label={`${host.book.title}, ${pages} pages`} onScroll={onStripScroll} onClick={() => setBar((b) => !b)}>
+          {Array.from({ length: pages }, (_, n) => (failed.has(n) ? missing(n)
+            : <img key={`${n}-${tries}`} src={src(n)} alt={`Page ${n + 1}`} loading={Math.abs(n - page) < 3 ? 'eager' : 'lazy'} onError={() => broken(n)} />))}
         </div>
       ) : (
         <div className="comic-stage" onClick={tap} onTouchStart={(e) => { touch.current = e.touches[0].clientX }}
@@ -112,11 +163,12 @@ export default function ComicReader() {
             touch.current = null
             if (Math.abs(dx) > 50) go((dx < 0 !== (p.dir === 'rtl') ? 1 : -1) * step)
           }}>
-          {shown.map((n) => <img key={n} src={src(n)} alt={`Page ${n + 1} of ${pages}`} draggable={false} onLoad={(e) => e.currentTarget.classList.add('ready')} onError={(e) => { e.currentTarget.classList.add('ready'); broken(n) }} />)}
+          {shown.map((n) => (failed.has(n) ? missing(n)
+            : <img key={`${n}-${tries}`} src={src(n)} alt={`Page ${n + 1} of ${pages}`} draggable={false} onLoad={(e) => e.currentTarget.classList.add('ready')} onError={(e) => { e.currentTarget.classList.add('ready'); broken(n) }} />))}
         </div>
       )}
       <div className={'reader-bar' + (bar || settings ? '' : ' hidden')} onClick={(e) => e.stopPropagation()}>
-        <button className="ibtn" onClick={close} aria-label="Close the book" title="Close (Esc)"><IconBack /></button>
+        <button className="ibtn" onClick={close} aria-label="Close the book" title={onTv() ? 'Close' : 'Close (Esc)'}><IconBack /></button>
         <div className="rd-titles"><b>{host.book.title}</b><span>{p.mode === 'strip' ? `${pages} pages` : `Page ${page + 1} of ${pages}`}</span></div>
         <button className={'ibtn' + (settings ? ' on' : '')} onClick={() => setSettings(!settings)} aria-label="Reading settings" title="Reading settings"><IconSettings /></button>
       </div>
@@ -142,7 +194,7 @@ export default function ComicReader() {
                 <div className="seg">{([['height', 'Fit height'], ['width', 'Fit width']] as const).map(([v, l]) => <button key={v} className={p.fit === v ? 'active' : ''} aria-pressed={p.fit === v} onClick={() => setPrefs({ fit: v })}>{l}</button>)}</div>
               </Field>
             )}
-            <p className="muted small">{document.documentElement.classList.contains('tv-mode')
+            <p className="muted small">{onTv()
               ? 'The arrows turn pages, following the reading direction. Back closes the book.'
               : 'Tap the sides of the page or swipe to turn pages; tap the middle to show or hide the bars. Arrow keys follow the reading direction.'}</p>
           </div>

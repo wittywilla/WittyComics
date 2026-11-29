@@ -3,6 +3,36 @@
 What changed in WittyComics, newest first. What changed before it had a repository of its own is in the
 [WittyMediaServer changelog](https://github.com/wittywilla/WittyMediaServer/blob/master/CHANGELOG.md).
 
+## Unreleased (0.9 line)
+
+- **The Scroll layout works with a keyboard and a TV remote** (#19): Down and Up move a little, Page Down, Page Up, space and a remote's Channel buttons most of a screen, Home and End to the ends. The strip takes the keys as soon as it shows, and presses in quick succession add up instead of cutting each other short.
+- **A page the server can't read says so,** with Try again, instead of a blank screen and a turning circle (#19). A comic with no pages at all says so, with Close.
+- **Channel up and down turn pages** in the Page and Spread layouts too.
+- **The arrows don't turn pages behind the Reading settings,** so a remote can move through the settings.
+- **In TV mode** the close button's tooltip doesn't name the Esc key.
+- **Scrolling a long strip does less work:** where the reader is is worked out at most once a frame, not on every scroll event.
+
+## Developer notes for the 0.9 line
+
+- `stripKeys.ts` (`stripMove`) maps a key to how far the strip moves; tested in `stripKeys.test.mjs`, now part of `npm test` (with `--experimental-strip-types` for Node 22).
+> @wittywilla/wittycomics@0.4.3 test
+> node sdui/kit/write-sdui.mjs --check sdui.json && node --experimental-strip-types --test scripts/test-web.mjs stripKeys.test.mjs
+
+write-sdui: sdui.json is fine for wittycomics
+✔ integration.json is this module of API 5 (1.4ms)
+✔ register() hands over a reader for each format integration.json claims (101.6096ms)
+✔ down and up move by a little, page keys and space by most of a screen (6.1502ms)
+✔ a remote's channel keys turn a screen too, Home and End go to the ends (2.6027ms)
+✔ left, right and other keys are not the strip's (0.3292ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 575.6276 (with  for Node 22).
+
 ## 0.4.3
 
 - **Back on any TV remote closes the comic.** Some remotes' Back button did nothing in the reader; now every remote's Back works, as Esc does on a keyboard. Back no longer also leaves the page before it, as it could with some remotes.
