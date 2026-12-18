@@ -92,7 +92,8 @@ fn every_compression_unpacks() {
         assert_eq!(l.entries.len(), 1, "{name}");
         let out = tmp();
         let want = [Want { name: l.entries[0].name.clone(), out: "00001.png".into() }];
-        unpack_in_child(&exe(), &p, out.path(), &want, 1 << 20, Duration::from_secs(60), &NO_CANCEL()).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        unpack_in_child(&exe(), &p, out.path(), &want, 1 << 20, Duration::from_secs(60), &NO_CANCEL())
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert_eq!(std::fs::read(out.path().join("00001.png")).unwrap(), page, "{name}");
     }
     // A bomb stops at the limit however it was packed.
@@ -105,10 +106,13 @@ fn every_compression_unpacks() {
 
 #[test]
 fn the_child_unpacks_rar_and_7z() {
-    for (n, name) in [("cart.rar", "readme.txt"), ("cart-solid.rar", "readme.txt"), ("disc-solid.7z", "Game.cue"), ("split.part1.rar", "Game.sfc")] {
+    for (n, name) in
+        [("cart.rar", "readme.txt"), ("cart-solid.rar", "readme.txt"), ("disc-solid.7z", "Game.cue"), ("split.part1.rar", "Game.sfc")]
+    {
         let out = tmp();
         let want = [Want { name: name.into(), out: "00001.bin".into() }];
-        let got = unpack_in_child(&exe(), &fixture(n), out.path(), &want, 1 << 30, Duration::from_secs(60), &NO_CANCEL()).unwrap_or_else(|e| panic!("{n}: {e:?}"));
+        let got = unpack_in_child(&exe(), &fixture(n), out.path(), &want, 1 << 30, Duration::from_secs(60), &NO_CANCEL())
+            .unwrap_or_else(|e| panic!("{n}: {e:?}"));
         assert_eq!(got.len(), 1);
         assert_eq!(std::fs::metadata(out.path().join("00001.bin")).unwrap().len(), got[0].size, "{n}");
     }

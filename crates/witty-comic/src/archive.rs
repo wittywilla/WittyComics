@@ -100,7 +100,8 @@ pub fn clean_name(raw: &str) -> Result<String> {
         if seg.chars().any(|c| (c as u32) < 0x20 || c as u32 == 0x7f) {
             return Err(Error::Unsafe);
         }
-        if cfg!(windows) && (seg.contains(['<', '>', ':', '"', '|', '?', '*']) || seg.ends_with('.') || seg.ends_with(' ') || reserved(seg)) {
+        if cfg!(windows) && (seg.contains(['<', '>', ':', '"', '|', '?', '*']) || seg.ends_with('.') || seg.ends_with(' ') || reserved(seg))
+        {
             return Err(Error::Unsafe);
         }
         parts.push(seg);

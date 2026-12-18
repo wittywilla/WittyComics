@@ -164,7 +164,10 @@ fn confine() {
         // for the biggest 7-Zip dictionary is its to take.
         let _ = rustix::thread::set_no_new_privs(true);
         let bytes = crate::WORKER_MEMORY_MB << 20;
-        let _ = rustix::process::setrlimit(rustix::process::Resource::As, rustix::process::Rlimit { current: Some(bytes), maximum: Some(bytes) });
+        let _ = rustix::process::setrlimit(
+            rustix::process::Resource::As,
+            rustix::process::Rlimit { current: Some(bytes), maximum: Some(bytes) },
+        );
     }
 }
 
@@ -248,7 +251,15 @@ pub fn list_in_child(exe: &Path, path: &Path, budget: u64, cancel: &Cancel) -> R
 
 /// Takes files out of an archive in a child, writing no more than `limit` bytes, and killing the
 /// child after `timeout` or when `cancel` says so.
-pub fn unpack_in_child(exe: &Path, path: &Path, dst: &Path, want: &[Want], limit: u64, timeout: Duration, cancel: &Cancel) -> Result<Vec<Written>> {
+pub fn unpack_in_child(
+    exe: &Path,
+    path: &Path,
+    dst: &Path,
+    want: &[Want],
+    limit: u64,
+    timeout: Duration,
+    cancel: &Cancel,
+) -> Result<Vec<Written>> {
     if want.is_empty() {
         return Ok(Vec::new());
     }

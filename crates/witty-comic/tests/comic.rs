@@ -15,14 +15,30 @@ use witty_comic::*;
 #[test]
 fn natural_order() {
     let mut p = vec!["p10.jpg", "p2.jpg", "p1.jpg", "P3.jpg"];
-    p.sort_by(|a, b| if natural_less(a, b) { std::cmp::Ordering::Less } else if natural_less(b, a) { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Equal });
+    p.sort_by(|a, b| {
+        if natural_less(a, b) {
+            std::cmp::Ordering::Less
+        } else if natural_less(b, a) {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    });
     assert_eq!(p, ["p1.jpg", "p2.jpg", "P3.jpg", "p10.jpg"]);
 }
 
 #[test]
 fn page_names_skip_what_is_left_behind() {
     let got = page_names([
-        "b/10.jpg", "b/2.JPG", "__MACOSX/b/1.jpg", "b/.hidden.jpg", "b/.thumbs/3.png", "ComicInfo.xml", "b/readme.txt", "a.webp", "b/9.heic",
+        "b/10.jpg",
+        "b/2.JPG",
+        "__MACOSX/b/1.jpg",
+        "b/.hidden.jpg",
+        "b/.thumbs/3.png",
+        "ComicInfo.xml",
+        "b/readme.txt",
+        "a.webp",
+        "b/9.heic",
     ]);
     assert_eq!(got, ["a.webp", "b/2.JPG", "b/9.heic", "b/10.jpg"]);
     assert!(is_web_page("a.WEBP") && !is_web_page("b/9.heic"));

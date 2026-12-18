@@ -29,7 +29,7 @@ pub use cache::{comic_dir, trim_cache};
 pub use error::{Error, Result};
 pub use kind::{Compression, Kind, base_name, is_later_volume, name_kind, sniff, sniff_source};
 pub use names::{ListCache, comic_page_ext, is_web_page, natural_less, page_names, zip_page_names};
-pub use picture::{Picture, Page, sniff_picture};
+pub use picture::{Page, Picture, sniff_picture};
 pub use proc::Cancel;
 pub use source::{Cursor, RandomAccess, read_exact_at, spool};
 pub use unpacked::{Runner, UnpackedComic, unpacked_page_bytes};

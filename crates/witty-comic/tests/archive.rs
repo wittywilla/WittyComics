@@ -99,7 +99,16 @@ fn password_protected_archives_are_said_to_be() {
 #[test]
 fn names_that_climb_out_are_refused() {
     let d = tmp();
-    let evil = ["../evil.sfc", "..\\evil.sfc", "a/../../evil.sfc", "/etc/evil.sfc", "C:\\evil.sfc", "C:/evil.sfc", "a\x00b.sfc", "\\\\server\\share\\evil.sfc"];
+    let evil = [
+        "../evil.sfc",
+        "..\\evil.sfc",
+        "a/../../evil.sfc",
+        "/etc/evil.sfc",
+        "C:\\evil.sfc",
+        "C:/evil.sfc",
+        "a\x00b.sfc",
+        "\\\\server\\share\\evil.sfc",
+    ];
     for (i, name) in evil.iter().enumerate() {
         let zp = write(&d.path().join(format!("z{i}.zip")), &zip_bytes(&[zf("good.sfc", b"x"), zf(name, b"x")]));
         assert_eq!(list_path(&zp, 0).unwrap_err(), Error::Unsafe, "zip {name:?}");
@@ -133,7 +142,8 @@ fn too_many_entries() {
     let d = tmp();
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for i in 0..=MAX_ENTRIES {
-        w.start_file(format!("{i}.sfc"), zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).unwrap();
+        w.start_file(format!("{i}.sfc"), zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored))
+            .unwrap();
     }
     let zp = write(&d.path().join("a.zip"), &w.finish().unwrap().into_inner());
     assert_eq!(list_path(&zp, 0).unwrap_err(), Error::TooMany);

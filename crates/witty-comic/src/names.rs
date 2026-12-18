@@ -18,10 +18,7 @@ pub(crate) fn ext_of(name: &str) -> &str {
 
 /// Whether a lower-cased name has the extension of a picture: the kinds that pages come in.
 pub fn comic_page_ext(low: &str) -> bool {
-    matches!(
-        ext_of(low),
-        ".jpg" | ".jpeg" | ".jfif" | ".png" | ".webp" | ".gif" | ".avif" | ".bmp" | ".jxl" | ".tif" | ".tiff" | ".heic"
-    )
+    matches!(ext_of(low), ".jpg" | ".jpeg" | ".jfif" | ".png" | ".webp" | ".gif" | ".avif" | ".bmp" | ".jxl" | ".tif" | ".tiff" | ".heic")
 }
 
 /// Whether a page's name is one of the kinds a browser shows as it is. Pages of other kinds

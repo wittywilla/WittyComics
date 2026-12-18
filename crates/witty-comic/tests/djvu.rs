@@ -38,7 +38,9 @@ fn djvu_draws_a_few_at_a_time() {
     let ddjvu = script(
         bin.path(),
         "ddjvu",
-        &format!("mkdir -p '{s}/active'\ntouch \"{s}/active/$$\"\nls '{s}/active' | wc -l >> '{s}/counts'\nsleep 0.3\nrm -f \"{s}/active/$$\"\nexit 1\n"),
+        &format!(
+            "mkdir -p '{s}/active'\ntouch \"{s}/active/$$\"\nls '{s}/active' | wc -l >> '{s}/counts'\nsleep 0.3\nrm -f \"{s}/active/$$\"\nexit 1\n"
+        ),
     );
     let djvu = Djvu::new(DjvuTools { ddjvu: Some(ddjvu), djvused: None });
     let b = book(d.path());
