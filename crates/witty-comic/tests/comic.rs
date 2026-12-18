@@ -233,7 +233,8 @@ fn unpacked_rar_and_7z_pages_unpack() {
         let want: Vec<Want> = names.iter().enumerate().map(|(i, n)| Want { name: n.to_string(), out: format!("{i:05}.bin") }).collect();
         let got = unpack_path(&fixture(fixture_name), out.path(), &want, 1 << 30).unwrap_or_else(|e| panic!("{fixture_name}: {e:?}"));
         assert_eq!(got.len(), want.len(), "{fixture_name}");
-        for (w, g) in want.iter().zip(&got) {
+        for w in &want {
+            let g = got.iter().find(|g| g.out == w.out).unwrap_or_else(|| panic!("{fixture_name} {} not written", w.name));
             assert!(g.size > 0 && std::fs::metadata(out.path().join(&w.out)).unwrap().len() == g.size, "{fixture_name} {}", w.name);
         }
         // Unpacked twice, the same.

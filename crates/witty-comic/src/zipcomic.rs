@@ -64,13 +64,9 @@ impl<S: RandomAccess> ZipComic<S> {
     pub fn open(src: S) -> Result<Self> {
         check_zip_directory(&src)?;
         let mut zip = zip::ZipArchive::new(Cursor::new(src)?).map_err(|e| zip_err(&e))?;
-        let mut names = Vec::with_capacity(zip.len().min(MAX_ENTRIES));
-        for i in 0..zip.len() {
-            let f = zip.by_index_raw(i).map_err(|e| zip_err(&e))?;
-            if let Ok(n) = f.name() {
-                names.push(n.into_owned());
-            }
-        }
+        // Names come from the directory already read: asking for each entry would seek to its
+        // local header, all over the file.
+        let names: Vec<String> = zip.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).collect();
         Ok(ZipComic { pages: zip_page_names(names), zip })
     }
 
