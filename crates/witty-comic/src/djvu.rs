@@ -41,12 +41,12 @@ pub const JPEG_QUALITY: u8 = 90;
 /// noticed.
 pub const LOOK_AGAIN: Duration = Duration::from_secs(60);
 
-/// Finds programs on `PATH` and keeps what it found for [`LOOK_AGAIN`]: looking means trying
-/// every folder (and on Windows every extension), which costs from 50 ms to seconds on a busy
-/// machine. Nothing is looked for in the folder the program runs from.
 type Search = Box<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type Found = HashMap<String, (Option<PathBuf>, Instant)>;
 
+/// Finds programs on `PATH` and keeps what it found for [`LOOK_AGAIN`]: looking means trying
+/// every folder (and on Windows every extension), which costs from 50 ms to seconds on a busy
+/// machine. Nothing is looked for in the folder the program runs from.
 pub struct ToolLookup {
     found: Mutex<Found>,
     search: Search,
