@@ -123,7 +123,8 @@ impl RandomAccess for Counting {
     }
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        let n = self.data.as_slice().read_at(offset, &mut buf[..buf.len().min(self.cap)])?;
+        let take = buf.len().min(self.cap);
+        let n = self.data.as_slice().read_at(offset, &mut buf[..take])?;
         self.bytes.fetch_add(n as u64, Ordering::SeqCst);
         Ok(n)
     }

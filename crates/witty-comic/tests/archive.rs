@@ -277,7 +277,7 @@ fn fuzz_list_file() {
         for _ in 0..(rng.next() % 40) {
             b.push(rng.next() as u8);
         }
-        if !b.is_empty() && rng.next() % 3 == 0 {
+        if !b.is_empty() && rng.next().is_multiple_of(3) {
             let at = (rng.next() % b.len() as u64) as usize;
             b[at] = rng.next() as u8;
         }
