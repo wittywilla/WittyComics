@@ -44,9 +44,12 @@ pub const LOOK_AGAIN: Duration = Duration::from_secs(60);
 /// Finds programs on `PATH` and keeps what it found for [`LOOK_AGAIN`]: looking means trying
 /// every folder (and on Windows every extension), which costs from 50 ms to seconds on a busy
 /// machine. Nothing is looked for in the folder the program runs from.
+type Search = Box<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
+type Found = HashMap<String, (Option<PathBuf>, Instant)>;
+
 pub struct ToolLookup {
-    found: Mutex<HashMap<String, (Option<PathBuf>, Instant)>>,
-    search: Box<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>,
+    found: Mutex<Found>,
+    search: Search,
 }
 
 impl Default for ToolLookup {

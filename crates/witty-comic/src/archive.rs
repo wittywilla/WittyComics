@@ -117,7 +117,7 @@ pub fn clean_name(raw: &str) -> Result<String> {
 fn reserved(seg: &str) -> bool {
     let stem = seg.split('.').next().unwrap_or(seg).to_ascii_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4 && matches!(stem.as_bytes()[3], b'0'..=b'9'))
+        || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4 && stem.as_bytes()[3].is_ascii_digit())
 }
 
 /// What archivers and desktops leave behind: never part of what an archive holds.
