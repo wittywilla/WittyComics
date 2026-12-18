@@ -101,10 +101,9 @@ fn djvu_tool_is_looked_for_once() {
 fn pages_are_counted_from_the_directory_without_a_program() {
     let d = tmp();
     let mut dirm = b"AT&TFORM\0\0\0\0DJVMDIRM".to_vec();
-    dirm.extend_from_slice(&[0, 0, 0, 0, 0]);
+    dirm.resize(48, 0);
     dirm[25] = 0x01;
     dirm[26] = 0x2c;
-    dirm.resize(48, 0);
     assert_eq!(pages_from_header(&write(&d.path().join("m.djvu"), &dirm)), 300);
     assert_eq!(pages_from_header(&write(&d.path().join("s.djvu"), b"AT&TFORM\0\0\0\0DJVUINFO")), 1);
     assert_eq!(pages_from_header(&write(&d.path().join("x.djvu"), b"nothing here at all")), 0);

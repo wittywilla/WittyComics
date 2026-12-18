@@ -88,10 +88,11 @@ pub(crate) fn run_bounded(mut cmd: Command, stdin: Option<&[u8]>, timeout: Durat
         thread::sleep(POLL);
     };
     drop(held_stdin);
-    let stdout = reader.join().unwrap_or_default();
     if let Some(e) = stopped {
+        // A program the child started may still hold the pipe: the reader is left to end on its own.
         return Err(e);
     }
+    let stdout = reader.join().unwrap_or_default();
     match status {
         Some(status) => Ok(Finished { status, stdout }),
         None => Err(Error::WorkerGone),
