@@ -12,7 +12,7 @@ use crate::zipcomic::check_zip_directory;
 use crate::{MAX_DICTIONARY, MAX_ENTRIES, MAX_NAME_LEN, MAX_RATIO, MAX_UNPACKED, RATIO_FLOOR};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
-use std::io::{self, BufReader, Read, Write};
+use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -245,6 +245,7 @@ fn head_of(p: &Path) -> Result<(File, Vec<u8>)> {
         got += n;
     }
     b.truncate(got);
+    f.seek(SeekFrom::Start(0))?;
     Ok((f, b))
 }
 
@@ -675,7 +676,7 @@ fn list_tar(file: File, how: Option<Compression>, budget: u64, l: &mut Lister) -
     match how {
         None => {
             let mut a = tar::Archive::new(file);
-            let entries = a.entries().map_err(|e| io_err(&e))?;
+            let entries = a.entries_with_seek().map_err(|e| io_err(&e))?;
             walk_tar_list(entries, None, budget, l)
         }
         Some(how) => {
@@ -713,7 +714,7 @@ fn unpack_tar(file: File, how: Option<Compression>, u: &mut Unpacker) -> Result<
     match how {
         None => {
             let mut a = tar::Archive::new(file);
-            let entries = a.entries().map_err(|e| io_err(&e))?;
+            let entries = a.entries_with_seek().map_err(|e| io_err(&e))?;
             walk_tar_unpack(entries, u)
         }
         Some(how) => {
