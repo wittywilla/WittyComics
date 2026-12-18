@@ -1,6 +1,6 @@
 # Test archives
 
-Small archives made with the real tools, since nothing in Go writes 7z or RAR. Every "game" in them
+Small archives made with the real tools, since nothing in this crate writes 7z or RAR. Every "game" in them
 is random bytes with a made-up name, and every password is `secret`.
 
 They were made on Ubuntu with 7-Zip 26.00 and RAR 7.20 like this, where each folder holds what its

@@ -63,7 +63,7 @@ impl<S: RandomAccess> ZipComic<S> {
     /// Opens the directory of a ZIP and lists its pages in reading order.
     pub fn open(src: S) -> Result<Self> {
         check_zip_directory(&src)?;
-        let mut zip = zip::ZipArchive::new(Cursor::new(src)?).map_err(|e| zip_err(&e))?;
+        let zip = zip::ZipArchive::new(Cursor::new(src)?).map_err(|e| zip_err(&e))?;
         // Names come from the directory already read: asking for each entry would seek to its
         // local header, all over the file.
         let names: Vec<String> = zip.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).collect();
