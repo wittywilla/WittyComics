@@ -675,7 +675,7 @@ fn list_tar(file: File, how: Option<Compression>, budget: u64, l: &mut Lister) -
     match how {
         None => {
             let mut a = tar::Archive::new(file);
-            let entries = a.entries_with_seek().map_err(|e| io_err(&e))?;
+            let entries = a.entries().map_err(|e| io_err(&e))?;
             walk_tar_list(entries, None, budget, l)
         }
         Some(how) => {
@@ -713,7 +713,7 @@ fn unpack_tar(file: File, how: Option<Compression>, u: &mut Unpacker) -> Result<
     match how {
         None => {
             let mut a = tar::Archive::new(file);
-            let entries = a.entries_with_seek().map_err(|e| io_err(&e))?;
+            let entries = a.entries().map_err(|e| io_err(&e))?;
             walk_tar_unpack(entries, u)
         }
         Some(how) => {
