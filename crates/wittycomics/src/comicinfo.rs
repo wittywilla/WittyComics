@@ -297,8 +297,9 @@ mod tests {
     #[test]
     fn what_is_missing_stays_missing() {
         let i = parse(b"<ComicInfo><Title/><Year>0</Year><Manga>No</Manga></ComicInfo>");
-        assert_eq!(i, ComicInfo::default());
-        assert!(i.fields().is_empty());
+        // "No" is kept as it was said, and says nothing about how to read.
+        assert_eq!(i, ComicInfo { manga: "No".into(), ..ComicInfo::default() });
+        assert!(i.fields().is_empty() && i.reading().is_none());
         assert_eq!(parse(b"not xml at all"), ComicInfo::default());
         assert_eq!(parse(b"").reading(), None);
         // The server's Go took a Manga that starts with yes for right to left.
