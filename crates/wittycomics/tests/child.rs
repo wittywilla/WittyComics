@@ -30,6 +30,6 @@ async fn a_tar_comic_is_taken_apart_by_the_modules_own_program() {
     }
     assert_eq!(c.page(&h, "5", 12).await.unwrap_err().code, "nopage");
     // ComicInfo.xml of a TAR comes out through the child too, and so does its cover.
-    assert_eq!(c.comic_info(&h, "6").await.unwrap().unwrap().series.as_deref(), Some("Made Up"));
+    assert_eq!(c.comic_info(&h, "6").await.unwrap().unwrap().series, "Made Up");
     assert_eq!(c.cover(&h, "6").await.unwrap().unwrap().0.bytes, pages[0]);
 }

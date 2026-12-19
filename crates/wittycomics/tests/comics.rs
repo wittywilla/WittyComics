@@ -14,7 +14,7 @@ use std::sync::Mutex;
 use witty::module::Describe;
 use witty_comic::Runner;
 use wittycomics::comics::{Comics, POSTER_MAX};
-use wittycomics::ranges::{Fut, Hosting};
+use wittycomics::ranges::Fut;
 use wittycomics::scan::{self, Pictures, Poster, Put};
 use wittycomics::store::Db;
 use wittycomics::model::Fail;
