@@ -278,3 +278,13 @@ fn trimmed_cache_drops_the_oldest_first() {
     trim_cache(root, "ne", 0);
     assert!(root.join("mid").exists() && !root.join("new").exists());
 }
+
+#[test]
+fn a_named_entry_beside_the_pages_is_read_up_to_a_limit() {
+    let zip = zip_bytes(&[zf("a/p1.png", &png(1)), zf("a/comicinfo.XML", b"<ComicInfo/>"), zf("b/big.xml", &[b'x'; 100])]);
+    let mut c = ZipComic::open(zip).unwrap();
+    let low = |n: &str| n.to_lowercase().ends_with("comicinfo.xml");
+    assert_eq!(c.read_named(low, 1 << 20).unwrap().as_deref(), Some(&b"<ComicInfo/>"[..]));
+    assert_eq!(c.read_named(|n| n == "nothing", 1 << 20).unwrap(), None);
+    assert_eq!(c.read_named(|n| n.ends_with("big.xml"), 50), Err(Error::TooBig));
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "layout": {
+      "type": "string",
+      "title": "Layout",
+      "description": "How a comic you haven't opened yet is laid out: one page at a time, a two-page spread, or one long strip to scroll. Each comic keeps what you choose while reading it.",
+      "enum": [
+        "single",
+        "double",
+        "strip"
+      ],
+      "default": "single",
+      "x-witty-scope": "person",
+      "x-witty-group": "For a comic you haven't opened yet",
+      "x-witty-page": "comics"
+    },
+    "direction": {
+      "type": "string",
+      "title": "Direction",
+      "description": "Left to right, or right to left for manga. A comic that says which it is (manga marked right to left, or kept in a folder called manga) opens as it says.",
+      "enum": [
+        "ltr",
+        "rtl"
+      ],
+      "default": "ltr",
+      "x-witty-scope": "person",
+      "x-witty-group": "For a comic you haven't opened yet",
+      "x-witty-page": "comics"
+    },
+    "fit": {
+      "type": "string",
+      "title": "Fit",
+      "description": "Whether a page is as tall as the screen, or as wide as it.",
+      "enum": [
+        "height",
+        "width"
+      ],
+      "default": "height",
+      "x-witty-scope": "person",
+      "x-witty-group": "For a comic you haven't opened yet",
+      "x-witty-page": "comics"
+    }
+  },
+  "additionalProperties": false
+}

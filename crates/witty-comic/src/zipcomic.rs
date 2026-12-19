@@ -75,6 +75,27 @@ impl<S: RandomAccess> ZipComic<S> {
         &self.pages
     }
 
+    /// Reads the first entry of the directory (pages or not) whose name `want` accepts, up to
+    /// `max` bytes: for the one small file a comic may carry besides its pages (ComicInfo.xml).
+    /// `Ok(None)` when no entry has such a name; an entry above `max` is [`Error::TooBig`].
+    pub fn read_named(&mut self, want: impl Fn(&str) -> bool, max: u64) -> Result<Option<Vec<u8>>> {
+        let Some(name) = self.zip.file_names().filter_map(|n| n.ok()).find(|n| !n.ends_with('/') && want(n)).map(|n| n.into_owned())
+        else {
+            return Ok(None);
+        };
+        let idx = self.zip.index_for_name(&name).ok_or(Error::NoSuchPage)?;
+        let f = self.zip.by_index(idx).map_err(|e| zip_err(&e))?;
+        if f.size() > max {
+            return Err(Error::TooBig);
+        }
+        let mut bytes = Vec::with_capacity(f.size() as usize);
+        f.take(max + 1).read_to_end(&mut bytes).map_err(|e| io_err(&e))?;
+        if bytes.len() as u64 > max {
+            return Err(Error::TooBig);
+        }
+        Ok(Some(bytes))
+    }
+
     /// Reads page `n` (counting from 0): its bytes as they are in the comic and its content
     /// type, from its bytes. Pages above [`MAX_PAGE_ANSWER`] are [`Error::PageTooBig`], and
     /// anything that isn't a JPEG, PNG, GIF, WebP, AVIF or BMP is [`Error::Picture`].

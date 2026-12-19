@@ -36,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          list="wittycomics-withdrawn.json"
+          list="wittyphotos-withdrawn.json"
           mkdir list
           # Starting a new list when the old one couldn't be read would give it a
           # lower serial, which servers ignore, so only "no such release" means none yet.
@@ -89,8 +89,8 @@ jobs:
           trap 'rm -f "$key"' EXIT
           (umask 077; printf '%s\n' "$SIGNING_KEY" > "$key")
           rm -f list/found.txt
-          list="list/wittycomics-withdrawn.json"
-          go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.6.0 withdraw -list "$list" -list-key "$key" -module wittycomics -severity "$SEVERITY" -reason "$REASON" -- "$VERSION"
+          list="list/wittyphotos-withdrawn.json"
+          go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.6.0 withdraw -list "$list" -list-key "$key" -module wittyphotos -severity "$SEVERITY" -reason "$REASON" -- "$VERSION"
           go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.6.0 sign -key "$key" "$list"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -117,4 +117,4 @@ jobs:
           # A prerelease that is never "latest", so nothing treats it as a version.
           gh release view withdrawals >/dev/null 2>&1 ||
             gh release create withdrawals --prerelease --latest=false --title "Withdrawn versions" --notes "The signed list of versions that were taken back. Not a version."
-          gh release upload withdrawals "list/wittycomics-withdrawn.json" "list/wittycomics-withdrawn.json.sig" --clobber
+          gh release upload withdrawals "list/wittyphotos-withdrawn.json" "list/wittyphotos-withdrawn.json.sig" --clobber
