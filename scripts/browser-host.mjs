@@ -2,7 +2,7 @@
 // Copyright (C) 2026 WittyWilla and contributors
 // The made-up host scripts/browser.mjs uses: serves a page that holds the reader view in a sandboxed frame and
 // answers the view bridge, serves the built view under the content rules a host gives a view, and gives a
-// comic of pictures it draws itself (no file of anyone's is used). Three comics: `ok` (six pages), `bad` (its
+// comic of pictures it draws itself (no file of anyone's is used). Four comics: `wide` (as `ok`, but its fourth page is a spread already), `ok` (six pages), `bad` (its
 // last page is a kind the browser can't show, as a JPEG XL page would be) and `djvu` (needs DjVuLibre).
 import { readFileSync, existsSync } from 'node:fs'
 import { join, extname } from 'node:path'
@@ -113,7 +113,7 @@ export function fixtures(module) {
       // The last page of the `bad` comic is a kind a browser can't show: the module says picture (422).
       if (comic === 'bad' && n === PAGES - 1) return send(422, 'application/problem+json', JSON.stringify({ code: 'picture', status: 422, title: 'picture' }))
       const key = `${comic}-${n}`
-      if (!pics.has(key)) pics.set(key, png(n % 2 ? 200 : 240, 320, [60 + n * 25, 90, 200 - n * 20], [20, 40, 80]))
+      if (!pics.has(key)) pics.set(key, comic === 'wide' && n === 3 ? png(400, 240, [200, 120, 60], [20, 40, 80]) : png(n % 2 ? 200 : 240, 320, [60 + n * 25, 90, 200 - n * 20], [20, 40, 80]))
       return send(200, 'image/png', pics.get(key))
     }
     if (url.pathname === '/api/person-settings') {

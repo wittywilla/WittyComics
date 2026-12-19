@@ -44,7 +44,7 @@ export function moveGroups(groups: number[][], n: number, by: number): number {
 export function readAhead(groups: number[][], n: number, count = 3): number[] {
   const i = groupOf(groups, n)
   const out: number[] = []
-  for (let g = i + 1; g < groups.length && out.length < count + 1; g++) out.push(...groups[g])
+  for (let g = i + 1; g < groups.length && out.length < count; g++) out.push(...groups[g])
   if (i > 0) out.push(...groups[i - 1])
   return out
 }

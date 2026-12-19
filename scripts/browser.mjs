@@ -251,6 +251,35 @@ try {
   await shot('missing')
   bad.length = 0 // the picture's refusal is a failed request, on purpose
 
+  // A comic with a page that is a spread already, read as spreads: it stands alone, and the pairs move around it.
+  await run("fetch('/api/person-settings', { method: 'POST', body: JSON.stringify({ layout: 'double' }) }).then((r) => r.status)")
+  view = await open('?comic=wide')
+  const images = () => run("document.querySelectorAll('.comic-stage img').length", view)
+  await until('the cover of a spread comic is alone', async () => (await images()) === 1 && /Page 1 of 6/.test(await text(view)))
+  await key(view, 'ArrowRight')
+  await until('then a pair', async () => (await images()) === 2 && /Page 2 of 6/.test(await text(view)))
+  await key(view, 'ArrowRight')
+  await until('the wide page is alone', async () => (await images()) === 1 && /Page 4 of 6/.test(await text(view)))
+  assert.ok(await run("(() => { const i = document.querySelector('.comic-stage img'); return i.naturalWidth > i.naturalHeight })()", view), 'it is the wide one')
+  await key(view, 'ArrowRight')
+  await until('the pair after it', async () => (await images()) === 2 && /Page 5 of 6/.test(await text(view)))
+  await shot('wide')
+  // The page strip: small pictures of the pages around, to go to.
+  await clickText(view, '.reader-foot button', 'Pages')
+  await until('the page strip shows', async () => (await run("document.querySelectorAll('.comic-thumbs .thumb').length", view)) === 6)
+  assert.equal(await run("document.querySelector('.comic-thumbs .thumb[aria-current=page]').getAttribute('aria-label')", view), 'Go to page 5')
+  await click(view, '.comic-thumbs .thumb[aria-label="Go to page 2"]')
+  await until('a small picture goes to its page', async () => /Page 2 of 6/.test(await text(view)))
+  await shot('strip-pages')
+  // Keys and a remote: up goes to the bar, left and right move between its buttons, down goes back to the page.
+  await key(view, 'ArrowUp')
+  await until('up goes to the bar', () => run("!!document.activeElement.closest('.reader-bar')", view))
+  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))", view)
+  await until('right goes to the next button', () => run("document.activeElement.getAttribute('aria-label') === 'Reading settings'", view))
+  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))", view)
+  await until('down goes back to the page', () => run("document.activeElement.classList.contains('reader')", view))
+  assert.match(await text(view), /Page 2 of 6/, 'moving about the bar turned no page')
+
   // A DjVu book without the tools: the reader says what is needed, and can close.
   view = await open('?comic=djvu')
   await until('the reader says what DjVu needs', async () => /DjVuLibre/.test(await text(view)))
