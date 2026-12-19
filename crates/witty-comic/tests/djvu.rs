@@ -12,7 +12,9 @@ use common::*;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use witty_comic::djvu::{Djvu, DjvuTools, LOOK_AGAIN, ToolLookup, pages_from_header, pnm_to_jpeg, search_in};
-use witty_comic::{Cancel, DRAWS_AT_ONCE, Error};
+#[cfg(unix)]
+use witty_comic::DRAWS_AT_ONCE;
+use witty_comic::{Cancel, Error};
 
 #[cfg(unix)]
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
@@ -23,6 +25,7 @@ fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     p
 }
 
+#[cfg(unix)]
 fn book(dir: &Path) -> PathBuf {
     write(&dir.join("book.djvu"), b"AT&TFORM")
 }
