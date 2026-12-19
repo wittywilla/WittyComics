@@ -276,11 +276,18 @@ try {
   await until('a small picture goes to its page', async () => /Page 2 of 6/.test(await text(view)))
   await shot('strip-pages')
   // Keys and a remote: up goes to the bar, left and right move between its buttons, down goes back to the page.
-  await key(view, 'ArrowUp')
+  // A view may only move focus after a real key or click (the host's frame says so), so these are real ones: a click on the
+  // page, then keys sent as a person's keyboard sends them.
+  const realKey = async (k, vk) => {
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: vk }, sessionId)
+  }
+  const size = JSON.parse(await run('JSON.stringify([innerWidth, innerHeight])', view))
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: size[0] / 2, y: size[1] / 2, button: 'left', clickCount: 1 }, sessionId)
+  await realKey('ArrowUp', 38)
   await until('up goes to the bar', () => run("!!document.activeElement.closest('.reader-bar')", view))
-  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))", view)
+  await realKey('ArrowRight', 39)
   await until('right goes to the next button', () => run("document.activeElement.getAttribute('aria-label') === 'Reading settings'", view))
-  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))", view)
+  await realKey('ArrowDown', 40)
   await until('down goes back to the page', () => run("document.activeElement.classList.contains('reader')", view))
   assert.match(await text(view), /Page 2 of 6/, 'moving about the bar turned no page')
 

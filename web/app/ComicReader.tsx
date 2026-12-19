@@ -207,7 +207,7 @@ export default function ComicReader() {
         if (e.key === 'ArrowDown' && !(t instanceof HTMLInputElement) && !t?.closest('.comic-thumbs')) { e.preventDefault(); (p.mode === 'strip' ? strip.current : root.current)?.focus({ preventScroll: true }) }
         return
       }
-      else if (e.key === 'ArrowUp' && p.mode !== 'strip') { e.preventDefault(); setBar(true); document.querySelector<HTMLElement>('.reader-bar button')?.focus() }
+      else if (e.key === 'ArrowUp' && p.mode !== 'strip') { e.preventDefault(); setBar(true); setTimeout(() => document.querySelector<HTMLElement>('.reader-bar button')?.focus(), 0) }
       else if (p.mode === 'strip') {
         const by = stripMove(e.key, window.innerHeight), el = strip.current
         if (by === null || !el) return
