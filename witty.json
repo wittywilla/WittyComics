@@ -54,7 +54,7 @@
       "run": "on-demand",
       "idleStop": "2m",
       "limits": {
-        "memory": "64MB",
+        "memory": "512MB",
         "cpu": 0.5
       }
     }

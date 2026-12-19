@@ -23,6 +23,9 @@ witty-ink = { git = "https://github.com/wittywilla/WittyInk", rev = "8b5da944cd2
 
 [dev-dependencies]
 tempfile = "3"
+image = { version = "0.25", default-features = false, features = ["tiff", "png", "jpeg"] }
+zune-jpegxl = "0.5"
+zune-core = "0.5"
 tar = { version = "0.4", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }

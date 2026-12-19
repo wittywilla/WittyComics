@@ -73,20 +73,33 @@ async fn pages_that_arent_there_and_items_nobody_may_see_are_not_found() {
 }
 
 #[tokio::test]
-async fn pages_a_browser_cant_show_stay_listed_and_say_so() {
+async fn pages_a_browser_cant_show_are_converted_or_say_so() {
+    let mut tif = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(32, 24, image::Rgb([200, 30, 30]))).write_to(&mut tif, image::ImageFormat::Tiff).unwrap();
+    let mut x = Vec::new();
+    zune_jpegxl::JxlSimpleEncoder::new(&[60u8; 16 * 16 * 3], zune_core::options::EncoderOptions::new(16, 16, zune_core::colorspace::ColorSpace::RGB, zune_core::bit_depth::BitDepth::Eight))
+        .encode(&mut x)
+        .unwrap();
+    let heic = [0, 0, 0, 0x18, b'f', b't', b'y', b'p', b'h', b'e', b'i', b'c', 0, 0, 0, 0, b'm', b'i', b'f', b'1', b'h', b'e', b'i', b'c'];
     let z = zip(&[
         ("1.jpg", &jpeg(1, 500)),
-        ("2.jxl", &noise(2, 500)),
-        ("3.tif", &noise(3, 500)),
-        ("4.heic", &noise(4, 500)),
+        ("2.jxl", &x),
+        ("3.tif", tif.get_ref()),
+        ("4.heic", &heic),
         ("5.png", &png(5, 500)),
+        ("6.jxl", &noise(6, 500)),
     ]);
     let (s, d) = (Server::new(), tempfile::tempdir().unwrap());
     s.put("7", book("a.cbz", z));
     let (h, c) = (host(&s), comics(d.path()));
-    // Go listed them too, so page numbers don't move.
-    assert_eq!(c.info(&h, "7").await.unwrap(), 5);
-    for n in [1, 2, 3] {
+    // Every one is listed, so page numbers don't move.
+    assert_eq!(c.info(&h, "7").await.unwrap(), 6);
+    for n in [1, 2] {
+        let p = c.page(&h, "7", n).await.unwrap();
+        assert_eq!(p.content_type, "image/jpeg", "page {n}");
+    }
+    // What is not read, or not a picture, says so.
+    for n in [3, 5] {
         let f = c.page(&h, "7", n).await.unwrap_err();
         assert_eq!((f.status, f.code), (422, "picture"), "page {n}");
     }

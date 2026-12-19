@@ -19,6 +19,12 @@ pub enum Picture {
     Avif,
     /// BMP.
     Bmp,
+    /// JPEG XL: read here, and shown as a JPEG.
+    Jxl,
+    /// TIFF: read here, and shown as a JPEG.
+    Tiff,
+    /// HEIC or HEIF: not read here yet (see the crate's notes).
+    Heic,
 }
 
 impl Picture {
@@ -31,6 +37,9 @@ impl Picture {
             Picture::WebP => "image/webp",
             Picture::Avif => "image/avif",
             Picture::Bmp => "image/bmp",
+            Picture::Jxl => "image/jxl",
+            Picture::Tiff => "image/tiff",
+            Picture::Heic => "image/heic",
         }
     }
 }
@@ -50,9 +59,26 @@ pub fn sniff_picture(b: &[u8]) -> Option<Picture> {
         Some(Picture::Avif)
     } else if b.len() >= 14 && b.starts_with(b"BM") {
         Some(Picture::Bmp)
+    } else if b.starts_with(&[0xff, 0x0a]) || b.starts_with(&[0, 0, 0, 0x0c, b'J', b'X', b'L', b' ', 0x0d, 0x0a, 0x87, 0x0a]) {
+        Some(Picture::Jxl)
+    } else if b.len() >= 8 && (b.starts_with(b"II*\0") || b.starts_with(b"MM\0*") || b.starts_with(b"II+\0") || b.starts_with(b"MM\0+")) {
+        Some(Picture::Tiff)
+    } else if is_heic(b) {
+        Some(Picture::Heic)
     } else {
         None
     }
+}
+
+/// An ISO box file whose major or compatible brand is one of HEIC's.
+fn is_heic(b: &[u8]) -> bool {
+    if b.len() < 16 || &b[4..8] != b"ftyp" {
+        return false;
+    }
+    let size = u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize;
+    let end = size.clamp(16, b.len().min(256));
+    let brand = |at: usize| matches!(&b[at..at + 4], b"heic" | b"heix" | b"hevc" | b"hevx" | b"heim" | b"heis");
+    brand(8) || (16..=end.saturating_sub(4)).step_by(4).any(brand)
 }
 
 /// An ISO box file whose major or compatible brand is `avif` or `avis`.
@@ -73,7 +99,7 @@ fn is_avif(b: &[u8]) -> bool {
 /// A page: its bytes and the content type to send them with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
-    /// The picture's bytes, as they are in the comic.
+    /// The picture's bytes, as they are in the comic (JPEG XL and TIFF pages are JPEG).
     pub bytes: Vec<u8>,
     /// Its content type, from its bytes.
     pub content_type: &'static str,
@@ -86,8 +112,16 @@ impl Page {
             return Err(Error::PageTooBig);
         }
         match sniff_picture(&bytes) {
+            // What a browser can't show is converted to JPEG: JPEG XL and TIFF are read here.
+            Some(p @ (Picture::Jxl | Picture::Tiff)) => {
+                let jpeg = crate::convert::page_jpeg(p, &bytes)?;
+                if jpeg.len() as u64 > MAX_PAGE_ANSWER {
+                    return Err(Error::PageTooBig);
+                }
+                Ok(Page { bytes: jpeg, content_type: "image/jpeg" })
+            }
+            Some(Picture::Heic) | None => Err(Error::Picture),
             Some(p) => Ok(Page { bytes, content_type: p.content_type() }),
-            None => Err(Error::Picture),
         }
     }
 }

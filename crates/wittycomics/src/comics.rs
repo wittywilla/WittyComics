@@ -47,6 +47,10 @@ pub const SCAN_SPOOL_MAX: u64 = 512 << 20;
 const KEY_BYTES: u64 = 64 << 10;
 /// The poster the module sets is at most this many bytes (the host takes 2 MB).
 pub const POSTER_MAX: usize = 2_000_000;
+/// The size a poster is made to fit (never larger than its page).
+pub const POSTER_WIDTH: u32 = 600;
+/// See [`POSTER_WIDTH`].
+pub const POSTER_HEIGHT: u32 = 900;
 
 /// What was learned about an item.
 #[derive(Debug)]
@@ -328,8 +332,7 @@ impl Comics {
     }
 
     /// The picture to give the comic as its poster: the page ComicInfo.xml calls the cover, else the
-    /// first. `None` when there is none, it is larger than [`POSTER_MAX`] (nothing here makes a
-    /// picture smaller), isn't a picture a browser shows, or the comic is too large to look into.
+    /// first. `None` when there is none, it is larger than [`POSTER_MAX`] (only a picture that can be decoded is made smaller), isn't a picture a browser shows, or the comic is too large to look into.
     pub async fn cover(&self, host: &Arc<dyn Hosting>, item: &str) -> Result<Option<(Page, String)>, Fail> {
         let o = self.open(host, item).await?;
         if !matches!(o.kind, Kind::Zip) && (o.file().size > SCAN_SPOOL_MAX || self.root.is_none()) {
@@ -346,6 +349,12 @@ impl Comics {
             },
             Err(f) => return tolerated(f),
         };
+        // A poster is a small picture: made from the page, or the page itself when it can't be decoded and is small.
+        let source = page.bytes.clone();
+        let made = blocking(move || Ok(witty_comic::convert::poster_jpeg(&source, POSTER_WIDTH, POSTER_HEIGHT))).await?;
+        if let Some(jpeg) = made {
+            return Ok(Some((Page { bytes: jpeg, content_type: "image/jpeg" }, o.key.clone())));
+        }
         if page.bytes.len() > POSTER_MAX {
             return Ok(None);
         }
