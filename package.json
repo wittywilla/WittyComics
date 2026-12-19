@@ -17,7 +17,7 @@
   },
   "private": true,
   "dependencies": {
-    "@wittywilla/wittyink": "github:wittywilla/WittyInk#v0.5.0",
+    "@wittywilla/wittyink": "github:wittywilla/WittyInk#8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   }

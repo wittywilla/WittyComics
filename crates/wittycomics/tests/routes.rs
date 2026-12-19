@@ -102,7 +102,7 @@ async fn a_comic_the_person_may_not_see_is_not_found_and_leaks_nothing() {
     assert_eq!(routes::do_page(&c, &h, "12", "0").await.err().unwrap().status, 404);
     // And the person's own routes check it too: no annotation is kept for a comic nobody may see.
     let st = state();
-    let body = br#"{"annotation":{"kind":"bookmark","chapter":1}}"#;
+    let body = br#"{"kind":"bookmark","chapter":1}"#;
     assert_eq!(routes::do_add_annotation(&st, &h, &who(1), "12", body).await.unwrap_err().status, 404);
     assert_eq!(routes::do_annotations(&st, &who(1), "12").unwrap().1, json!({"annotations": []}));
 }
@@ -149,15 +149,15 @@ async fn annotations_are_kept_per_person_and_per_comic() {
         async move { routes::do_add_annotation(st, &h, &who, &item, body.as_bytes()).await }
     };
     let (status, made) =
-        add(&who(1), "12", r#"{"annotation":{"kind":"highlight","chapter":4,"pos":0.5,"quote":"q","color":"yellow","note":"n"}}"#)
+        add(&who(1), "12", r#"{"kind":"highlight","chapter":4,"pos":0.5,"quote":"q","color":"yellow","note":"n"}"#)
             .await
             .unwrap();
     assert_eq!(status, 201);
     let id = made["annotation"]["id"].as_i64().unwrap();
     assert_eq!((made["annotation"]["created"].as_i64(), made["annotation"]["kind"].as_str()), (Some(1_700_000_000_000), Some("highlight")));
-    add(&who(1), "12", r#"{"annotation":{"kind":"bookmark","chapter":2}}"#).await.unwrap();
-    add(&who(2), "12", r#"{"annotation":{"kind":"bookmark","chapter":9}}"#).await.unwrap();
-    add(&who(1), "13", r#"{"annotation":{"kind":"ink","chapter":0,"data":"{}"}}"#).await.unwrap();
+    add(&who(1), "12", r#"{"kind":"bookmark","chapter":2}"#).await.unwrap();
+    add(&who(2), "12", r#"{"kind":"bookmark","chapter":9}"#).await.unwrap();
+    add(&who(1), "13", r#"{"kind":"ink","chapter":0,"data":"{}"}"#).await.unwrap();
     // Each person sees their own, in the order of the pages.
     let list = |w: i64, item: &str| {
         routes::do_annotations(&st, &who(w), item).unwrap().1["annotations"]
@@ -171,20 +171,20 @@ async fn annotations_are_kept_per_person_and_per_comic() {
     assert_eq!(list(2, "12"), [9]);
     assert_eq!(list(1, "13"), [0]);
     // Another person's, or another comic's, id is not found, and changes nothing.
-    assert_eq!(routes::do_update_annotation(&st, &who(2), "12", &id.to_string(), br#"{"patch":{"note":"x"}}"#).unwrap_err().status, 404);
-    assert_eq!(routes::do_update_annotation(&st, &who(1), "13", &id.to_string(), br#"{"patch":{"note":"x"}}"#).unwrap_err().status, 404);
-    assert_eq!(routes::do_delete_annotation(&st, &who(2), "12", &id.to_string()).unwrap_err().status, 404);
-    assert_eq!(routes::do_delete_annotation(&st, &who(1), "12", "x").unwrap_err().status, 404);
+    assert_eq!(routes::do_update_annotation(&st, &who(2), "12", &id.to_string(), br#"{"note":"x"}"#).unwrap_err().status, 404);
+    assert_eq!(routes::do_update_annotation(&st, &who(1), "13", &id.to_string(), br#"{"note":"x"}"#).unwrap_err().status, 404);
+    assert_eq!(routes::do_remove_annotation(&st, &who(2), "12", &id.to_string()).unwrap_err().status, 404);
+    assert_eq!(routes::do_remove_annotation(&st, &who(1), "12", "x").unwrap_err().status, 404);
     // The person's own change what the patch names, and nothing else.
-    routes::do_update_annotation(&st, &who(1), "12", &id.to_string(), br#"{"patch":{"note":"changed","pos":0.75}}"#).unwrap();
+    routes::do_update_annotation(&st, &who(1), "12", &id.to_string(), br#"{"note":"changed","pos":0.75}"#).unwrap();
     let a = routes::do_annotations(&st, &who(1), "12").unwrap().1["annotations"][1].clone();
     assert_eq!(
         (a["note"].as_str(), a["pos"].as_f64(), a["quote"].as_str(), a["color"].as_str(), a["chapter"].as_i64()),
         (Some("changed"), Some(0.75), Some("q"), Some("yellow"), Some(4))
     );
-    routes::do_delete_annotation(&st, &who(1), "12", &id.to_string()).unwrap();
+    routes::do_remove_annotation(&st, &who(1), "12", &id.to_string()).unwrap();
     assert_eq!(list(1, "12"), [2]);
-    assert_eq!(routes::do_delete_annotation(&st, &who(1), "12", &id.to_string()).unwrap_err().status, 404);
+    assert_eq!(routes::do_remove_annotation(&st, &who(1), "12", &id.to_string()).unwrap_err().status, 404);
 }
 
 #[tokio::test]
@@ -196,22 +196,23 @@ async fn annotations_that_are_not_what_the_route_takes_are_refused() {
     let w = who(1);
     for body in [
         "not json".to_string(),
-        r#"{"annotation":{"kind":"scribble"}}"#.to_string(),
-        r#"{"annotation":{"kind":"bookmark","chapter":-1}}"#.to_string(),
-        r#"{"annotation":{"kind":"bookmark","extra":1}}"#.to_string(),
-        r#"{"annotation":{"kind":"bookmark","note":"#.to_string() + &format!("\"{}\"}}}}", "n".repeat(8001)),
+        r#"{"kind":"scribble"}"#.to_string(),
+        r#"{"kind":"bookmark","chapter":-1}"#.to_string(),
+        r#"{"kind":"bookmark","extra":1}"#.to_string(),
+        r#"{"kind":"bookmark","note":"#.to_string() + &format!("\"{}\"}}", "n".repeat(8001)),
         r#"{"nothing":1}"#.to_string(),
+        r#"{"annotation":{"kind":"bookmark"}}"#.to_string(),
     ] {
         let e = routes::do_add_annotation(&st, &h, &w, "12", body.as_bytes()).await.unwrap_err();
         assert_eq!(e.status, 400, "{}", &body[..body.len().min(60)]);
     }
     // Ink is at most 256 KB; a body is at most that and a little more.
-    let ink = format!(r#"{{"annotation":{{"kind":"ink","data":"{}"}}}}"#, "x".repeat((256 << 10) + 1));
+    let ink = format!(r#"{{"kind":"ink","data":"{}"}}"#, "x".repeat((256 << 10) + 1));
     assert_eq!(routes::do_add_annotation(&st, &h, &w, "12", ink.as_bytes()).await.unwrap_err().status, 413);
     let huge = vec![b' '; routes::MAX_ANNOTATION_BODY + 1];
     assert_eq!(routes::do_add_annotation(&st, &h, &w, "12", &huge).await.unwrap_err().status, 413);
     assert_eq!(routes::do_update_annotation(&st, &w, "12", "1", &huge).unwrap_err().status, 413);
-    let ink_ok = format!(r#"{{"annotation":{{"kind":"ink","data":"{}"}}}}"#, "x".repeat(256 << 10));
+    let ink_ok = format!(r#"{{"kind":"ink","data":"{}"}}"#, "x".repeat(256 << 10));
     assert_eq!(routes::do_add_annotation(&st, &h, &w, "12", ink_ok.as_bytes()).await.unwrap().0, 201);
 }
 
@@ -233,23 +234,31 @@ async fn a_person_may_keep_20000_annotations_in_a_comic_and_no_more() {
 }
 
 #[test]
-fn reader_settings_are_a_persons_own_and_at_most_16_kb() {
+fn reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink() {
     let st = state();
-    assert_eq!(routes::do_get_settings(&st, &who(1)).unwrap(), (200, json!({"values": {}})));
-    routes::do_put_settings(&st, &who(1), br#"{"values":{"books":{"k":{"mode":"strip"}}}}"#).unwrap();
-    assert_eq!(routes::do_get_settings(&st, &who(1)).unwrap().1["values"]["books"]["k"]["mode"], "strip");
-    assert_eq!(routes::do_get_settings(&st, &who(2)).unwrap().1, json!({"values": {}}));
+    let get = |w: i64, ink: Option<witty_ink::Values>| routes::do_get_settings(&st, &who(w), ink).unwrap();
+    assert_eq!(get(1, None), (200, json!({"values": {}})));
+    let put = |w: i64, b: &str| routes::do_put_settings(&st, &who(w), b.as_bytes());
+    let kept = put(1, r#"{"values":{"books":{"k":{"mode":"strip"}},"pressure":false,"meaningBlue":"Plot"}}"#).unwrap();
+    // The study tools' choices are not kept here: they are WittyInk's.
+    assert_eq!(kept.ink.keys().map(String::as_str).collect::<Vec<_>>(), ["meaningBlue", "pressure"]);
+    assert_eq!(get(1, None).1["values"], json!({"books": {"k": {"mode": "strip"}}}));
+    // WittyInk's choices are merged into what the person gets; without WittyInk there are none.
+    let ink: witty_ink::Values = [("pressure".to_string(), json!(false))].into_iter().collect();
+    assert_eq!(get(1, Some(ink)).1["values"]["pressure"], false);
+    assert!(get(1, Some(witty_ink::Values::new())).1["values"].get("pressure").is_none());
+    assert_eq!(get(2, None).1, json!({"values": {}}));
     // Replaces, not merges.
-    routes::do_put_settings(&st, &who(1), br#"{"values":{"a":1}}"#).unwrap();
-    assert_eq!(routes::do_get_settings(&st, &who(1)).unwrap().1, json!({"values": {"a": 1}}));
+    put(1, r#"{"values":{"a":1}}"#).unwrap();
+    assert_eq!(get(1, None).1, json!({"values": {"a": 1}}));
     let big = format!(r#"{{"values":{{"pad":"{}"}}}}"#, "x".repeat(16 << 10));
-    assert_eq!(routes::do_put_settings(&st, &who(1), big.as_bytes()).unwrap_err().status, 413);
-    assert_eq!(routes::do_put_settings(&st, &who(1), &vec![b' '; routes::MAX_SETTINGS_BODY + 1]).unwrap_err().status, 413);
+    assert_eq!(put(1, &big).err().unwrap().status, 413);
+    assert_eq!(routes::do_put_settings(&st, &who(1), &vec![b' '; routes::MAX_SETTINGS_BODY + 1]).err().unwrap().status, 413);
     for bad in ["{}", r#"{"values":[1]}"#, r#"{"values":"x"}"#, "nonsense"] {
-        assert_eq!(routes::do_put_settings(&st, &who(1), bad.as_bytes()).unwrap_err().status, 400, "{bad}");
+        assert_eq!(put(1, bad).err().unwrap().status, 400, "{bad}");
     }
     let fits = format!(r#"{{"values":{{"pad":"{}"}}}}"#, "x".repeat((16 << 10) - 20));
-    routes::do_put_settings(&st, &who(1), fits.as_bytes()).unwrap();
+    put(1, &fits).unwrap();
 }
 
 #[test]

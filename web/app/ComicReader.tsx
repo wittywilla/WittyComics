@@ -30,6 +30,7 @@ type Choices = { get(key: string): unknown; save(key: string, prefs: Prefs): Pro
 type ComicHost = ReturnType<typeof useHost> & {
   comic: { pages: number; pageUrl(n: number): Promise<string> }
   choices?: Choices
+  personSettings?: Record<string, unknown>
   failure?: Failure
 }
 
@@ -79,7 +80,7 @@ export default function ComicReader() {
   const host = useHost() as ComicHost
   const pages = host.comic?.pages || 0
   const close = host.close
-  const [p, setP] = useState<Prefs>(() => initialPrefs(host.choices?.get(host.key), host.reading || '', host.settings?.get('wittycomics')))
+  const [p, setP] = useState<Prefs>(() => initialPrefs(host.choices?.get(host.key), host.reading || '', host.personSettings))
   const [page, setPage] = useState(Math.min(Math.floor(host.start), Math.max(0, pages - 1)))
   const [bar, setBar] = useState(true)
   const [settings, setSettings] = useState(false)

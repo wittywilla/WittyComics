@@ -644,7 +644,7 @@
         }
       },
       "delete": {
-        "operationId": "deleteAnnotation",
+        "operationId": "removeAnnotation",
         "summary": "Removes an annotation.",
         "description": "One of the person's own, in this comic.",
         "x-witty-auth": "user",
@@ -730,7 +730,7 @@
       "get": {
         "operationId": "getReaderSettings",
         "summary": "A person's reader settings.",
-        "description": "What the reader keeps for this person across comics: the choices made for each comic, by the comic's key. `{}` for a person who kept none.",
+        "description": "What the reader keeps for this person: the choices made for each comic (`books`, by the comic's key), and, when WittyInk is installed, the study tools' choices (`reader.ink`). `{}` for a person who kept none. A comic has no dictionary, so there is never `define`.",
         "x-witty-auth": "user",
         "responses": {
           "200": {
@@ -778,7 +778,7 @@
       "put": {
         "operationId": "putReaderSettings",
         "summary": "Keeps a person's reader settings.",
-        "description": "Replaces what was kept. At most 16 KB written out.",
+        "description": "Replaces what was kept here; the study tools' choices go on to WittyInk (a value it refuses is a 400). At most 16 KB written out. Answers what the person has now.",
         "x-witty-auth": "user",
         "requestBody": {
           "required": true,
@@ -797,7 +797,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Empty"
+                  "$ref": "#/components/schemas/ReaderSettings"
                 }
               }
             }
@@ -957,101 +957,85 @@
       "AnnotationBody": {
         "type": "object",
         "required": [
-          "annotation"
+          "kind"
         ],
+        "additionalProperties": false,
         "properties": {
-          "annotation": {
-            "type": "object",
-            "required": [
-              "kind"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "bookmark",
-                  "highlight",
-                  "ink"
-                ]
-              },
-              "chapter": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "pos": {
-                "type": "number"
-              },
-              "quote": {
-                "type": "string",
-                "maxLength": 2000
-              },
-              "prefix": {
-                "type": "string",
-                "maxLength": 2000
-              },
-              "suffix": {
-                "type": "string",
-                "maxLength": 2000
-              },
-              "color": {
-                "type": "string",
-                "maxLength": 32
-              },
-              "note": {
-                "type": "string",
-                "maxLength": 8000
-              },
-              "data": {
-                "type": "string",
-                "maxLength": 262144
-              }
-            }
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bookmark",
+              "highlight",
+              "ink"
+            ]
+          },
+          "chapter": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pos": {
+            "type": "number"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "suffix": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "data": {
+            "type": "string",
+            "maxLength": 262144
           }
         }
       },
       "AnnotationPatchBody": {
         "type": "object",
-        "required": [
-          "patch"
-        ],
+        "additionalProperties": false,
         "properties": {
-          "patch": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "chapter": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "pos": {
-                "type": "number"
-              },
-              "quote": {
-                "type": "string",
-                "maxLength": 2000
-              },
-              "prefix": {
-                "type": "string",
-                "maxLength": 2000
-              },
-              "suffix": {
-                "type": "string",
-                "maxLength": 2000
-              },
-              "color": {
-                "type": "string",
-                "maxLength": 32
-              },
-              "note": {
-                "type": "string",
-                "maxLength": 8000
-              },
-              "data": {
-                "type": "string",
-                "maxLength": 262144
-              }
-            }
+          "chapter": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pos": {
+            "type": "number"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "suffix": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "data": {
+            "type": "string",
+            "maxLength": 262144
           }
         }
       },
@@ -1064,6 +1048,10 @@
           "values": {
             "type": "object",
             "additionalProperties": true
+          },
+          "define": {
+            "type": "boolean",
+            "description": "True when the module has a dictionary. Never for comics."
           }
         }
       },

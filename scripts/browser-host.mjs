@@ -131,7 +131,7 @@ export function fixtures(module) {
       req.on('end', () => {
         const { operation, body } = JSON.parse(b)
         if (operation === 'getReaderSettings') return json(state.settings)
-        if (operation === 'putReaderSettings') { state.settings = { values: body.values }; return json({}) }
+        if (operation === 'putReaderSettings') { state.settings = { values: body.values }; return json(state.settings) }
         if (operation === 'listAnnotations') return json({ annotations: [] })
         return json({ message: `no route ${operation}` }, 404)
       })

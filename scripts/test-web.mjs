@@ -78,10 +78,13 @@ test('every route the view calls is one api.json documents, and the host\'s four
   const documented = new Map()
   for (const [path, item] of Object.entries(api.paths)) for (const op of Object.values(item)) documented.set(op.operationId, { path, op })
   const used = new Set()
-  for (const f of ['web/witty-reader.js', ...readdirSync(join(root, 'web/app')).filter((n) => /\.tsx?$/.test(n)).map((n) => `web/app/${n}`)]) {
+  for (const f of [...readdirSync(join(root, 'web/app')).filter((n) => /\.tsx?$/.test(n)).map((n) => `web/app/${n}`)]) {
     for (const m of text(f).matchAll(/\bcall\(\s*'(\w+)'/g)) used.add(m[1])
   }
-  assert.deepEqual([...used].sort(), ['addAnnotation', 'deleteAnnotation', 'getReaderSettings', 'listAnnotations', 'putReaderSettings', 'updateAnnotation'])
+  // The kit's own operation ids (WittyInk kit/host.ts `OP`) are the module's, except the dictionary a comic hasn't.
+  const kit = readFileSync(join(root, 'node_modules/@wittywilla/wittyink/kit/host.ts'), 'utf8')
+  for (const m of /export const OP = \{([^}]*)\}/.exec(kit)[1].matchAll(/(\w+): '(\w+)'/g)) if (m[2] !== 'define') used.add(m[2])
+  assert.deepEqual([...used].sort(), ['addAnnotation', 'getReaderSettings', 'listAnnotations', 'putReaderSettings', 'removeAnnotation', 'updateAnnotation'])
   for (const id of used) assert.equal(documented.get(id)?.op['x-witty-auth'], 'user', `${id} is called by the person`)
   for (const id of ['readerInfo', 'readerPage', 'readerChapter', 'readerSearch']) assert.equal(documented.get(id).op['x-witty-auth'], 'host', id)
   // Every operation has the problem answers it can give, and the Problem schema is the module's one shape.

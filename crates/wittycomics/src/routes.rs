@@ -29,7 +29,7 @@ pub const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/reader/{item}/annotations", "listAnnotations"),
     ("POST", "/reader/{item}/annotations", "addAnnotation"),
     ("PUT", "/reader/{item}/annotations/{id}", "updateAnnotation"),
-    ("DELETE", "/reader/{item}/annotations/{id}", "deleteAnnotation"),
+    ("DELETE", "/reader/{item}/annotations/{id}", "removeAnnotation"),
     ("GET", "/reader/settings", "getReaderSettings"),
     ("PUT", "/reader/settings", "putReaderSettings"),
 ];
@@ -98,62 +98,64 @@ fn body<T: serde::de::DeserializeOwned>(b: &[u8]) -> Result<T, Fail> {
     serde_json::from_slice(b).map_err(|_| Fail::bad("the request isn't what the route takes"))
 }
 
-/// POST /reader/{item}/annotations {annotation}: only for a comic the person may see.
+/// POST /reader/{item}/annotations (the annotation): only for a comic the person may see.
 pub async fn do_add_annotation(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str, b: &[u8]) -> Done {
     limit(b, MAX_ANNOTATION_BODY)?;
     let item = item_id(item)?;
-    #[derive(serde::Deserialize)]
-    struct In {
-        annotation: NewAnnotation,
-    }
-    let a = body::<In>(b)?.annotation;
+    let a: NewAnnotation = body(b)?;
     a.check()?;
     host.files(item).await?; // the server says no to an item the person may not see
     Ok((201, json!({"annotation": state.db()?.add_annotation(who.id, item, &a)?})))
 }
 
-/// PUT /reader/{item}/annotations/{id} {patch}
+/// PUT /reader/{item}/annotations/{id} (the fields to change)
 pub fn do_update_annotation(state: &State, who: &Who, item: &str, id: &str, b: &[u8]) -> Done {
     limit(b, MAX_ANNOTATION_BODY)?;
-    #[derive(serde::Deserialize)]
-    struct In {
-        patch: AnnotationPatch,
-    }
-    let p = body::<In>(b)?.patch;
+    let p: AnnotationPatch = body(b)?;
     p.check()?;
     state.db()?.update_annotation(who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?, &p)?;
     Ok((200, json!({})))
 }
 
 /// DELETE /reader/{item}/annotations/{id}
-pub fn do_delete_annotation(state: &State, who: &Who, item: &str, id: &str) -> Done {
+pub fn do_remove_annotation(state: &State, who: &Who, item: &str, id: &str) -> Done {
     state.db()?.delete_annotation(who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?)?;
     Ok((200, json!({})))
 }
 
-/// GET /reader/settings: `{values}`, empty for a person who kept none.
-pub fn do_get_settings(state: &State, who: &Who) -> Done {
-    let values = match state.db()?.settings(who.id)? {
-        Some(t) => serde_json::from_str::<Value>(&t).unwrap_or_else(|_| json!({})),
-        None => json!({}),
+/// GET /reader/settings: `{values}`: what the person kept here (the choices made for each comic) and, from WittyInk's
+/// `reader.ink` feature when it is installed, the study tools' choices. A comic has no dictionary, so there is no `define`.
+pub fn do_get_settings(state: &State, who: &Who, ink: Option<witty_ink::Values>) -> Done {
+    let mut values = match state.db()?.settings(who.id)? {
+        Some(t) => serde_json::from_str::<serde_json::Map<String, Value>>(&t).unwrap_or_default(),
+        None => Default::default(),
     };
+    values.extend(ink.unwrap_or_default());
     Ok((200, json!({"values": values})))
 }
 
-/// PUT /reader/settings {values}: replaces what was kept. At most 16 KB written out.
-pub fn do_put_settings(state: &State, who: &Who, b: &[u8]) -> Done {
+/// What a PUT of the settings holds: the reader's own (kept here) and the study tools' (for WittyInk).
+pub struct SettingsPut {
+    /// The study tools' choices, for `witty_ink::store`.
+    pub ink: witty_ink::Values,
+}
+
+/// PUT /reader/settings {values}: keeps the reader's own (replacing what was kept; at most 16 KB written out) and
+/// hands back the study tools' to be sent to WittyInk.
+pub fn do_put_settings(state: &State, who: &Who, b: &[u8]) -> Result<SettingsPut, Fail> {
     limit(b, MAX_SETTINGS_BODY)?;
     #[derive(serde::Deserialize)]
     struct In {
         values: serde_json::Map<String, Value>,
     }
-    let values = body::<In>(b)?.values;
-    let text = serde_json::to_string(&values).map_err(Fail::failed)?;
+    let all: witty_ink::Values = body::<In>(b)?.values.into_iter().collect();
+    let (ink, own) = witty_ink::split(all);
+    let text = serde_json::to_string(&own).map_err(Fail::failed)?;
     if text.len() > MAX_SETTINGS {
         return Err(Fail::new(413, "COMICS413", format!("the reader settings are at most {} KB", MAX_SETTINGS >> 10)));
     }
     state.db()?.put_settings(who.id, &text)?;
-    Ok((200, json!({})))
+    Ok(SettingsPut { ink })
 }
 
 fn done(d: Done) -> Result<Response, Fail> {
@@ -203,16 +205,21 @@ async fn update_annotation(
     done(do_update_annotation(&app.state, &who(&cx)?, &item, &id, &b))
 }
 
-async fn delete_annotation(witty::web::State(app): AppState, cx: Cx, Path((item, id)): Path<(String, String)>) -> Result<Response, Fail> {
-    done(do_delete_annotation(&app.state, &who(&cx)?, &item, &id))
+async fn remove_annotation(witty::web::State(app): AppState, cx: Cx, Path((item, id)): Path<(String, String)>) -> Result<Response, Fail> {
+    done(do_remove_annotation(&app.state, &who(&cx)?, &item, &id))
 }
 
 async fn get_settings(witty::web::State(app): AppState, cx: Cx) -> Result<Response, Fail> {
-    done(do_get_settings(&app.state, &who(&cx)?))
+    let me = who(&cx)?;
+    done(do_get_settings(&app.state, &me, witty_ink::fetch(cx.host()).await))
 }
 
 async fn put_settings(witty::web::State(app): AppState, cx: Cx, b: Bytes) -> Result<Response, Fail> {
-    done(do_put_settings(&app.state, &who(&cx)?, &b))
+    let me = who(&cx)?;
+    let kept = do_put_settings(&app.state, &me, &b)?;
+    // The study tools' choices are WittyInk's; a value it refuses is the person's 400. Without WittyInk they are dropped.
+    let stored = witty_ink::store(cx.host(), &kept.ink).await.map_err(|p| if p.status == 400 { Fail::bad(p.detail) } else { Fail::from_host(&p) })?;
+    done(do_get_settings(&app.state, &me, stored))
 }
 
 /// The routes, over the module's state.
@@ -223,7 +230,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/reader/{item}/chapter", get(reader_chapter))
         .route("/reader/{item}/search", get(reader_search))
         .route("/reader/{item}/annotations", get(list_annotations).post(add_annotation))
-        .route("/reader/{item}/annotations/{id}", put(update_annotation).delete(delete_annotation))
+        .route("/reader/{item}/annotations/{id}", put(update_annotation).delete(remove_annotation))
         .route("/reader/settings", get(get_settings).put(put_settings))
         .with_state(app)
 }

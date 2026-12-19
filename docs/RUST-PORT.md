@@ -24,7 +24,7 @@ WittyComics was a TypeScript web bundle (module API 6) and the server's Go code 
 | `sdui.json` theme scope `wittycomics` | gone: themes restyle readers through the shared view tokens |
 | `module.json` | `witty.json` |
 | server `handleBook`, `handleComicPage` | `routes.rs` `do_info`, `do_page` (routes `readerInfo`, `readerPage`) over `comics.rs` `Comics::info`, `Comics::page` |
-| server search and chapter of a comic | `routerChapter`, `readerSearch`: 409 `WM4016` "Not for this kind of book" |
+| server search and chapter of a comic | `readerChapter`, `readerSearch`: 409 `WM4016` "Not for this kind of book" |
 | `ComicPageList`, `ComicPageFile` (ZIP in place) | `witty_comic::ZipComic` over `ranges.rs` `Remote`, a `RandomAccess` of the host's `readItemFile` with `Range` (at most 4 MiB a call) |
 | `ComicPageList` for RAR, 7-Zip, TAR | `comics.rs` `Comics::spooled` (the file is copied into `<data>/cache/spool/<key>/` in 4 MiB reads), then `UnpackedComic` with `Runner::Child { exe: current_exe() }`; `main.rs` checks `worker::is_worker` first |
 | the cache key (path, size, modification time) | `comics.rs` `Comics::open`: item id, each file's index, size and name, and a SHA-1 of the first and last 64 KiB (an item file has no modification time) |

@@ -89,10 +89,10 @@ test('page addresses are kept for 8 minutes, asked for once at a time, and asked
   close()
 })
 
-test('annotations are the module\'s own routes, with the item in the path', async () => {
+test('annotations are the module\'s own routes, with the item in the path and the kit\'s bodies', async () => {
   const r = routes()
   const { witty, close } = await bridge(opened(), r.answer)
-  const host = await readerHost(witty)
+  const host = await adaptHost(witty, await readerHost(witty))
   assert.deepEqual((await host.annotations.list()).map((a) => a.id), [1])
   const made = await host.annotations.add({ id: 99, created: 5, chapter: 4, quote: 'q' })
   assert.deepEqual([made.kind, made.chapter], ['bookmark', 4])
@@ -101,22 +101,26 @@ test('annotations are the module\'s own routes, with the item in the path', asyn
   const sent = r.calls.filter((c) => c.operation !== 'getReaderSettings')
   assert.deepEqual(sent, [
     { operation: 'listAnnotations', path: { item: '12' }, body: undefined },
-    { operation: 'addAnnotation', path: { item: '12' }, body: { annotation: { chapter: 4, quote: 'q', kind: 'bookmark' } } },
-    { operation: 'updateAnnotation', path: { item: '12', id: 2 }, body: { patch: { note: 'n' } } },
-    { operation: 'deleteAnnotation', path: { item: '12', id: 2 }, body: undefined },
+    { operation: 'addAnnotation', path: { item: '12' }, body: { chapter: 4, quote: 'q', kind: 'bookmark' } },
+    { operation: 'updateAnnotation', path: { item: '12', id: 2 }, body: { note: 'n' } },
+    { operation: 'removeAnnotation', path: { item: '12', id: 2 }, body: undefined },
   ])
+  assert.equal(host.define, undefined, 'a comic has no dictionary')
   close()
 })
 
-test('the person\'s settings are settings.json\'s, saved as they change', async () => {
-  const r = routes()
+test('the person\'s settings are settings.json\'s, and the reader settings are the module\'s', async () => {
+  const r = routes({ getReaderSettings: () => ({ values: { pressure: false, books: {} } }) })
   const { witty, asked, close } = await bridge(opened(), r.answer)
   const host = await readerHost(witty)
-  assert.deepEqual(host.settings.get('wittycomics'), { layout: 'double' })
-  host.settings.save('wittycomics', { fit: 'width' })
-  assert.deepEqual(host.settings.get('wittycomics'), { layout: 'double', fit: 'width' })
+  assert.deepEqual(host.personSettings, { layout: 'double' })
+  const kit = await adaptHost(witty, host)
+  assert.deepEqual(kit.settings.get(), { pressure: false, books: {} })
+  kit.settings.save({ pressure: true })
   await new Promise((ok) => setTimeout(ok, 20))
-  assert.deepEqual(asked.find((m) => m.method === 'settings.save').params, { values: { fit: 'width' } })
+  const put = r.calls.find((c) => c.operation === 'putReaderSettings')
+  assert.deepEqual(put.body, { values: { pressure: true, books: {} } })
+  assert.ok(asked.some((m) => m.method === 'settings.get'))
   close()
 })
 
@@ -132,27 +136,29 @@ test('a comic that can\'t be opened still gives a host, with the reason', async 
   close()
 })
 
-test('what a person chose for a comic is kept with the module, the newest 150, and always in 16 KB', async () => {
-  const puts = []
+test('what a person chose for a comic is kept in the reader settings, the newest 150, and always in 16 KB', () => {
+  let doc = { other: 1, books: { old: { mode: 'strip', at: 1 } } }
+  const saves = []
+  const settings = { get: () => doc, save: (v) => { doc = { ...doc, ...v }; saves.push(v) } }
   let t = 0
-  const c = choicesOf({ other: 1, books: { old: { mode: 'strip', at: 1 } } }, async (v) => puts.push(v), () => ++t)
+  const c = choicesOf(settings, () => ++t)
   assert.deepEqual(c.get('old'), { mode: 'strip' })
   assert.equal(c.get('none'), undefined)
-  await c.save('a', { mode: 'double', dir: 'rtl', fit: 'height' })
+  c.save('a', { mode: 'double', dir: 'rtl', fit: 'height' })
   assert.deepEqual(c.get('a'), { mode: 'double', dir: 'rtl', fit: 'height' })
-  assert.equal(puts.at(-1).other, 1, 'the rest of the document stays')
-  for (let i = 0; i < CHOICES_MAX + 40; i++) await c.save(`book-${i}`, { mode: 'single', dir: 'ltr', fit: 'width' })
-  const last = puts.at(-1)
-  assert.equal(Object.keys(last.books).length, CHOICES_MAX)
-  assert.ok(last.books[`book-${CHOICES_MAX + 39}`] && !last.books.old && !last.books['book-0'], 'the newest are kept, the oldest let go')
-  assert.ok(new TextEncoder().encode(JSON.stringify(last)).length <= 16 * 1024)
-  // A document that is already large: the oldest go until it fits, never the one just saved.
-  const big = choicesOf({ pad: 'x'.repeat(15_800) }, async (v) => puts.push(v), () => ++t)
-  for (let i = 0; i < 10; i++) await big.save(`b${i}`, { mode: 'single', dir: 'ltr', fit: 'width' })
-  assert.ok(big.get('b9'))
-  assert.ok(new TextEncoder().encode(JSON.stringify(puts.at(-1))).length <= 16 * 1024)
-  // A put that fails doesn't break the next save.
-  const bad = choicesOf({}, async () => { throw new Error('no') }, () => ++t)
-  await bad.save('x', {})
-  assert.deepEqual(bad.get('x'), {})
+  assert.equal(doc.other, 1, 'the rest of the settings stays')
+  for (let i = 0; i < CHOICES_MAX + 40; i++) c.save(`book-${i}`, { mode: 'single', dir: 'ltr', fit: 'width' })
+  assert.equal(Object.keys(doc.books).length, CHOICES_MAX)
+  assert.ok(doc.books[`book-${CHOICES_MAX + 39}`] && !doc.books.old && !doc.books['book-0'], 'the newest are kept, the oldest let go')
+  assert.ok(new TextEncoder().encode(JSON.stringify({ values: doc })).length <= 16 * 1024)
+  // Settings that are already large: the oldest go until it fits, never the one just saved.
+  doc = { pad: 'x'.repeat(15_800) }
+  for (let i = 0; i < 10; i++) c.save(`b${i}`, { mode: 'single', dir: 'ltr', fit: 'width' })
+  assert.ok(c.get('b9'))
+  assert.ok(new TextEncoder().encode(JSON.stringify({ values: doc })).length <= 16 * 1024)
+  // Bad stored values are ignored.
+  doc = { books: 5 }
+  assert.equal(c.get('x'), undefined)
+  doc = { books: { x: 'no' } }
+  assert.equal(c.get('x'), undefined)
 })

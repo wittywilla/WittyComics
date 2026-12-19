@@ -7,7 +7,7 @@
   "license": "AGPL-3.0-or-later",
   "repo": "wittywilla/WittyComics",
   "status": "incomplete",
-  "statusNote": "The server doesn't call this module to take a comic apart yet: the reader entry has no `book` flag at the pinned SDK, so the view's page and count calls aren't answered by the routes written for them. A comic's poster is its page as it is, not scaled, and only if it is 2 MB or less. The memory of the child that reads RAR, 7-Zip and TAR comics isn't capped on Windows.",
+  "statusNote": "The server doesn't call this module to take a comic apart yet: the reader entry has no `book` flag at the pinned SDK, so the view's page and count calls aren't answered by the routes written for them. A comic's poster is its page as it is, not scaled, and only if it is 2 MB or less. The memory of the child that reads RAR, 7-Zip and TAR comics isn't capped on Windows. Without a `book` flag on the reader entry (not in the manifest schema at the pinned SDK) the host does not call the routes written for it (TODO: add `book: true`).",
   "api": "7",
   "server": ">=0.10.0-alpha <0.11.0",
   "summary": "Comics and manga: pages, spreads, vertical strips, either reading direction.",
@@ -39,6 +39,13 @@
         "tool:ddjvu",
         "tool:djvused",
         "bin/main"
+      ]
+    },
+    {
+      "capability": "features.use",
+      "why": "Asks WittyInk, when it is installed, for the handwriting and highlight choices a person has made, so one setting covers every reader.",
+      "features": [
+        "reader.ink"
       ]
     }
   ],
@@ -159,5 +166,12 @@
       "title": "Comics",
       "fallback": false
     }
-  }
+  },
+  "uses": [
+    {
+      "name": "reader.ink",
+      "range": ">=1.0.0 <2.0.0",
+      "optional": true
+    }
+  ]
 }

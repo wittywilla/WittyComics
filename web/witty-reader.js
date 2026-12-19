@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-// The reader kit for WittyComics: what WittyInk's ReaderHost is, built from the view bridge (witty.js). It is
-// the SDK's sdk/ts/reader.js (module API 7) with these changes:
+// The base reader host of WittyComics: the SDK's sdk/ts/reader.js (module API 7), cut down to a comic and made to
+// read every format this module claims (cbz, cbr, cb7, cbt, djvu), not only cbz. WittyInk's kit then adds
+// annotations, settings and the rest from this module's routes:
 //
-//  - a comic is every format this module claims (cbz, cbr, cb7, cbt, djvu), not only cbz;
-//  - annotations and the reader settings are this module's own routes (api.json: listAnnotations,
-//    addAnnotation, updateAnnotation, deleteAnnotation, getReaderSettings, putReaderSettings), called with
-//    `witty.call`, since the host keeps neither for a module that has its own;
-//  - `settings.get('wittycomics')` answers the person's settings.json values (layout, direction, fit),
-//    `settings.save` keeps them with `witty.settings.save`;
-//  - `choices` is new: what a person chose for one comic (layout, direction, fit), kept with the module,
-//    for at most CHOICES_MAX comics (the oldest are let go), within the 16 KB a settings document may be;
-//  - there is no epub, pdf or dictionary: comics have none.
+//   const host = await adaptHost(witty, await readerHost(witty))
 //
-// Use:  const host = await readerHost(await connect())
+// What differs from the SDK's: no annotations, settings, epub, pdf or dictionary (the kit has them from the routes);
+// `personSettings` is new (the person's settings.json values: layout, direction, fit); a comic that can't be opened
+// (DjVu without its tools, a damaged file) still gives a host, with `failure`, so the reader says why.
+// `choicesOf` keeps what a person chose for each comic inside the reader settings the kit keeps.
 
 /** @typedef {import('./witty.js').Witty} Witty */
 
@@ -27,45 +23,43 @@ export const CHOICES_MAX = 150
 const SETTINGS_MAX = 16 * 1024
 
 /**
- * What a person chose for each comic, as one document that goes with the person's reader settings.
- * `get(key)` answers at once; `save(key, prefs)` keeps one comic's, in order, and drops the least recently
- * saved when there are more than CHOICES_MAX or the document would be more than 16 KB.
- * @param {Record<string, unknown>} values what getReaderSettings answered
- * @param {(values: Record<string, unknown>) => Promise<unknown>} put
+ * What a person chose for each comic: the `books` of the reader settings. `get(key)` answers at once; `save(key, prefs)` keeps
+ * one comic's and drops the least recently saved when there are more than CHOICES_MAX or the document would be more than 16 KB.
+ * @param {{ get(): Record<string, unknown>, save(values: Record<string, unknown>): void }} settings the kit's reader settings
  * @param {() => number} now
  */
-export function choicesOf(values, put, now = Date.now) {
-  const raw = values.books && typeof values.books === 'object' && !Array.isArray(values.books) ? values.books : {}
-  /** @type {Map<string, Record<string, unknown>>} */
-  const books = new Map(Object.entries(raw).map(([k, v]) => [k, v]))
-  let saving = Promise.resolve()
+export function choicesOf(settings, now = Date.now) {
+  const stored = () => {
+    const b = settings.get().books
+    return b && typeof b === 'object' && !Array.isArray(b) ? /** @type {Record<string, any>} */ (b) : {}
+  }
   return {
     get: (/** @type {string} */ key) => {
-      const c = books.get(key)
-      if (!c) return undefined
+      const c = stored()[key]
+      if (!c || typeof c !== 'object') return undefined
       const { at, ...prefs } = c
       return prefs
     },
     /** @param {string} key @param {Record<string, unknown>} prefs */
     save(key, prefs) {
+      const books = new Map(Object.entries(stored()))
       books.delete(key)
       books.set(key, { ...prefs, at: now() })
-      // The least recently saved first.
-      const order = () => [...books].sort((a, b) => Number(a[1].at ?? 0) - Number(b[1].at ?? 0))
-      const doc = () => ({ ...values, books: Object.fromEntries(books) })
-      for (const [k] of order()) {
-        if (books.size <= CHOICES_MAX && new TextEncoder().encode(JSON.stringify(doc())).length <= SETTINGS_MAX) break
-        if (k !== key) books.delete(k)
+      const rest = settings.get()
+      const doc = () => ({ values: { ...rest, books: Object.fromEntries(books) } })
+      const oldest = () => [...books].filter(([k]) => k !== key).sort((a, b) => Number(a[1].at ?? 0) - Number(b[1].at ?? 0))
+      while (books.size > CHOICES_MAX || new TextEncoder().encode(JSON.stringify(doc())).length > SETTINGS_MAX) {
+        const o = oldest()[0]
+        if (!o) break
+        books.delete(o[0])
       }
-      const all = doc()
-      saving = saving.then(() => put(all)).then(() => {}, () => {})
-      return saving
+      settings.save({ books: Object.fromEntries(books) })
     },
   }
 }
 
 /**
- * Builds the reader host of the book this view was opened for. It fails when the view wasn't opened for a book
+ * Builds the base reader host of the book this view was opened for. It fails when the view wasn't opened for a book
  * (`witty.params` has no `item`) or for a format this module doesn't read.
  * @param {Witty} witty what `connect()` answered
  * @param {{ now?: () => number }} [env] for tests
@@ -79,7 +73,6 @@ export async function readerHost(witty, { now = Date.now } = {}) {
     throw Object.assign(new Error(`WittyComics doesn't read ${p.format} books`), { name: 'WittyError' })
   }
   const r = witty.reader
-  const item = p.item
   const quiet = (/** @type {Promise<unknown>} */ call) => call.then(() => {}, () => {})
 
   /** Page addresses, each kept until it is about to run out, and asked for once at a time. */
@@ -94,28 +87,18 @@ export async function readerHost(witty, { now = Date.now } = {}) {
   }
 
   /** @type {Record<string, unknown>} */
-  let settings = {}
+  let personSettings = {}
   try {
-    settings = (await witty.settings.get()).values ?? {}
+    personSettings = (await witty.settings.get()).values ?? {}
   } catch {
     // Nothing is saved, or the host can't say: the reader starts with its own defaults.
   }
-  /** @type {Record<string, unknown>} */
-  let reader = {}
-  try {
-    reader = (await witty.call('getReaderSettings')).values ?? {}
-  } catch {
-    // The same.
-  }
 
-  /** The host's reader log line. */
-  const report = (/** @type {'error' | 'warn'} */ level, /** @type {string} */ message, /** @type {{ stack?: string, page?: string }} */ detail) => void quiet(r.report(level, message, detail))
   let pages = 0
   let failure
   try {
     pages = (await r.info()).pages ?? 0
   } catch (e) {
-    // A comic that can't be opened (DjVu without its tools, a damaged file): the reader says so.
     failure = e
   }
   return {
@@ -125,33 +108,11 @@ export async function readerHost(witty, { now = Date.now } = {}) {
     ...(p.reading !== undefined && { reading: p.reading }),
     start: p.start ?? 0,
     saveProgress: (/** @type {number} */ position, /** @type {number} */ total) => void quiet(r.progress(position, total)),
-    annotations: {
-      list: async () => (await witty.call('listAnnotations', { path: { item } })).annotations,
-      add: async (/** @type {any} */ a) => {
-        // The module makes the id and the time.
-        const { id, created, ...fields } = a
-        return (await witty.call('addAnnotation', { path: { item }, body: { annotation: { ...fields, kind: fields.kind ?? 'bookmark' } } })).annotation
-      },
-      update: async (/** @type {any} */ a, /** @type {any} */ patch) => {
-        const { id, kind, created, ...fields } = patch
-        await witty.call('updateAnnotation', { path: { item, id: a.id }, body: { patch: fields } })
-      },
-      remove: async (/** @type {any} */ a) => {
-        await witty.call('deleteAnnotation', { path: { item, id: a.id } })
-      },
-    },
     toast: (/** @type {string} */ message) => void quiet(witty.notify(message)),
     close: () => void quiet(witty.close()),
-    report,
+    report: (/** @type {'error' | 'warn'} */ level, /** @type {string} */ message, /** @type {{ stack?: string, page?: string }} */ detail) => void quiet(r.report(level, message, detail)),
     comic: { pages, pageUrl },
+    personSettings,
     ...(failure && { failure: { message: failure.message, code: failure.problem?.code, status: failure.problem?.status, fix: failure.problem?.fix } }),
-    settings: {
-      get: () => ({ ...settings }),
-      save: (/** @type {string} */ _module, /** @type {Record<string, unknown>} */ changes) => {
-        settings = { ...settings, ...changes }
-        void witty.settings.save(changes).then(() => {}, () => report('warn', 'the reader settings could not be saved'))
-      },
-    },
-    choices: choicesOf(reader, (all) => witty.call('putReaderSettings', { body: { values: all } }), now),
   }
 }

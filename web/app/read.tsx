@@ -2,18 +2,20 @@
 // Copyright (C) 2026 WittyWilla and contributors
 // The reader view (views.read in witty.json): the host opens it for a comic, and it draws the comic.
 import '@wittywilla/wittyink/kit.css'
-import { HostContext } from '@wittywilla/wittyink'
+import { HostContext, adaptHost } from '@wittywilla/wittyink'
 import { createRoot } from 'react-dom/client'
 import { connect } from '../witty.js'
-import { readerHost } from '../witty-reader.js'
+import { choicesOf, readerHost } from '../witty-reader.js'
 import ComicReader from './ComicReader'
 
 const root = createRoot(document.getElementById('root')!)
 try {
-  const host = await readerHost(await connect())
+  const witty = await connect()
+  const host = await adaptHost(witty as never, (await readerHost(witty)) as never)
+  Object.assign(host, { choices: choicesOf(host.settings) })
   document.title = host.book.title
   root.render(
-    <HostContext.Provider value={host as never}>
+    <HostContext.Provider value={host}>
       <ComicReader />
     </HostContext.Provider>,
   )
