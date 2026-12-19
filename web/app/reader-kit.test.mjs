@@ -2,9 +2,15 @@
 // Copyright (C) 2026 WittyWilla and contributors
 // The reader kit of this module (web/witty-reader.js), with a fake host at the other end of the bridge's port.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { transformSync } from 'esbuild'
 import { connect } from '../witty.js'
 import { CHOICES_MAX, COMIC_FORMATS, choicesOf, readerHost } from '../witty-reader.js'
+
+// WittyInk's kit is TypeScript in node_modules, which node won't strip: compile its host adapter (no imports) for the test.
+const kitHost = readFileSync(new URL('../../node_modules/@wittywilla/wittyink/kit/host.ts', import.meta.url), 'utf8')
+const { adaptHost } = await import(`data:text/javascript;base64,${Buffer.from(transformSync(kitHost, { loader: 'ts', format: 'esm' }).code).toString('base64')}`)
 
 /** A bridge connected to a fake host, which answers with `answer(method, params)` and keeps what it was asked. */
 async function bridge(params, answer) {
@@ -46,7 +52,7 @@ function routes(extra = {}) {
       if (extra[p.operation]) return extra[p.operation](p)
       if (p.operation === 'getReaderSettings') return { values: {} }
       if (p.operation === 'listAnnotations') return { annotations: [ann(1)] }
-      if (p.operation === 'addAnnotation') return { annotation: ann(2, p.body.annotation) }
+      if (p.operation === 'addAnnotation') return { annotation: ann(2, p.body) }
       return {}
     }
     return {}
