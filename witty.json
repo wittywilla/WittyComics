@@ -1,0 +1,171 @@
+{
+  "$schema": "https://schemas.wittymediaserver.com/module/7/manifest.json",
+  "id": "wittycomics",
+  "name": "WittyComics",
+  "version": "0.6.0-alpha",
+  "publisher": "wittywilla",
+  "license": "AGPL-3.0-or-later",
+  "repo": "wittywilla/WittyComics",
+  "status": "incomplete",
+  "statusNote": "The server doesn't call this module to take a comic apart yet: the reader entry has no `book` flag at the pinned SDK, so the view's page and count calls aren't answered by the routes written for them. A comic's poster is its page as it is, not scaled, and only if it is 2 MB or less. The memory of the child that reads RAR, 7-Zip and TAR comics isn't capped on Windows.",
+  "api": "7",
+  "server": ">=0.10.0-alpha <0.11.0",
+  "summary": "Comics and manga: pages, spreads, vertical strips, either reading direction.",
+  "description": "docs/description.md",
+  "categories": [
+    "books"
+  ],
+  "permissions": [
+    {
+      "capability": "data",
+      "why": "Keeps each person's annotations and reader settings in a database of its own, and the comics it takes apart for a while in a cache."
+    },
+    {
+      "capability": "library.read",
+      "why": "Lists the files of a comic for the person who opens it, so a comic is read only by people who may see it."
+    },
+    {
+      "capability": "library.write",
+      "why": "Sets the poster of a comic from its first page. It changes nothing else."
+    },
+    {
+      "capability": "media.read",
+      "why": "Reads a comic's file, a few bytes at a time, to count its pages and give each page to the reader."
+    },
+    {
+      "capability": "programs",
+      "why": "Starts its own program to take a RAR, 7-Zip or TAR comic apart apart from the rest of the module, and the server's DjVuLibre tools (ddjvu, djvused) to draw the pages of a DjVu book.",
+      "programs": [
+        "tool:ddjvu",
+        "tool:djvused",
+        "bin/main"
+      ]
+    },
+    {
+      "capability": "features.use",
+      "why": "Asks WittyInk, when it is installed, for the handwriting and highlight choices a person has made, so one setting covers every reader.",
+      "features": [
+        "reader.ink"
+      ]
+    }
+  ],
+  "processes": {
+    "main": {
+      "run": "on-demand",
+      "idleStop": "2m",
+      "limits": {
+        "memory": "512MB",
+        "cpu": 0.5
+      }
+    }
+  },
+  "build": {
+    "main": {
+      "kind": "rust",
+      "main": "wittycomics"
+    }
+  },
+  "routes": "api.json",
+  "settings": "settings.json",
+  "ui": {
+    "documents": [
+      "screens.json"
+    ]
+  },
+  "settingsPages": [
+    {
+      "id": "comics",
+      "title": "Comics",
+      "keywords": [
+        "comics",
+        "manga",
+        "reader",
+        "djvu",
+        "webtoon"
+      ],
+      "notes": [
+        {
+          "label": "DjVu books",
+          "text": "DjVu books are listed and can be downloaded, but they open in the reader only when the server has DjVuLibre (its ddjvu and djvused programs). The module's diagnostics say whether it does."
+        }
+      ]
+    }
+  ],
+  "extends": {
+    "readers": [
+      {
+        "formats": [
+          "cbz",
+          "cbr",
+          "cb7",
+          "cbt",
+          "djvu"
+        ],
+        "view": "read"
+      }
+    ],
+    "scan": {
+      "libraryKinds": [
+        "books"
+      ],
+      "process": "main",
+      "describe": true,
+      "identify": true,
+      "extensions": [
+        ".cb7",
+        ".cbr",
+        ".cbt",
+        ".cbz",
+        ".djv",
+        ".djvu"
+      ]
+    },
+    "checks": [
+      {
+        "id": "djvu",
+        "label": "DjVu tools (DjVuLibre)",
+        "process": "main"
+      }
+    ]
+  },
+  "events": {
+    "subscribe": [
+      {
+        "type": "user.deleted",
+        "wake": true
+      },
+      {
+        "type": "library.item.removed",
+        "wake": true
+      },
+      {
+        "type": "library.item.added",
+        "wake": true
+      },
+      {
+        "type": "library.item.changed",
+        "wake": true
+      }
+    ]
+  },
+  "data": {
+    "format": 1,
+    "backup": "settings",
+    "uninstall": "ask",
+    "personal": true
+  },
+  "views": {
+    "read": {
+      "root": "web/dist/read",
+      "title": "Comics",
+      "fallback": false
+    }
+  },
+  "uses": [
+    {
+      "name": "reader.ink",
+      "range": ">=1.0.0 <2.0.0",
+      "optional": true
+    }
+  ]
+}
