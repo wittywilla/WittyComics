@@ -13,7 +13,7 @@
 .comic-strip img { width: min(100%, 900px); height: auto; display: block; }
 /* A page of the strip holds its place by its shape (the page's own once seen, else a guess from the ones seen), so the
    pages below don't jump; one off screen is not painted, and one far away has let go of its picture. */
-.comic-slot { width: min(100%, 900px); content-visibility: auto; contain-intrinsic-size: auto 70vh; overflow: hidden; }
+.comic-slot { width: min(100%, 900px); overflow: hidden; }
 .comic-slot img { width: 100%; height: 100%; object-fit: contain; }
 .comic-strip { overscroll-behavior: contain; scroll-behavior: auto; }
 /* A page on its way (the server may be unpacking the comic): the turning circle, not a blank screen. */

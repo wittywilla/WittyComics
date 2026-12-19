@@ -229,7 +229,11 @@ try {
   await until('the strip shows six pages', async () => (await run("document.querySelectorAll('.comic-strip .comic-slot').length", view)) === 6)
   await until('the strip draws its pages', () => loaded(view, '.comic-strip img'))
   await run("document.querySelector('.comic-strip').scrollTop = document.querySelector('.comic-strip').scrollHeight", view)
-  await until('the last page of the strip is reached and told', () => logged(/\["progress",5,6\]/))
+  await new Promise((r) => setTimeout(r, 300))
+  await until('the last page of the strip is reached and told', () => logged(/\["progress",5,6\]/)).catch(async (e) => {
+    const m = await run("(() => { const s = document.querySelector('.comic-strip'); return JSON.stringify({ top: s.scrollTop, height: s.scrollHeight, client: s.clientHeight, slots: [...s.children].map((c) => Math.round(c.getBoundingClientRect().height)), win: [innerWidth, innerHeight] }) })()", view)
+    throw new Error(`${e.message}\n${m}\n${await hostLog()}`)
+  })
   await shot('strip')
 
   // The same comic opened again opens as it was left: the module's settings come back, and the strip is the layout.
