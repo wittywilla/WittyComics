@@ -218,7 +218,9 @@ async fn put_settings(witty::web::State(app): AppState, cx: Cx, b: Bytes) -> Res
     let me = who(&cx)?;
     let kept = do_put_settings(&app.state, &me, &b)?;
     // The study tools' choices are WittyInk's; a value it refuses is the person's 400. Without WittyInk they are dropped.
-    let stored = witty_ink::store(cx.host(), &kept.ink).await.map_err(|p| if p.status == 400 { Fail::bad(p.detail) } else { Fail::from_host(&p) })?;
+    let stored = witty_ink::store(cx.host(), &kept.ink)
+        .await
+        .map_err(|p| if p.status == 400 { Fail::bad(p.detail) } else { Fail::from_host(&p) })?;
     done(do_get_settings(&app.state, &me, stored))
 }
 

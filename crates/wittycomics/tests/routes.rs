@@ -149,9 +149,7 @@ async fn annotations_are_kept_per_person_and_per_comic() {
         async move { routes::do_add_annotation(st, &h, &who, &item, body.as_bytes()).await }
     };
     let (status, made) =
-        add(&who(1), "12", r#"{"kind":"highlight","chapter":4,"pos":0.5,"quote":"q","color":"yellow","note":"n"}"#)
-            .await
-            .unwrap();
+        add(&who(1), "12", r#"{"kind":"highlight","chapter":4,"pos":0.5,"quote":"q","color":"yellow","note":"n"}"#).await.unwrap();
     assert_eq!(status, 201);
     let id = made["annotation"]["id"].as_i64().unwrap();
     assert_eq!((made["annotation"]["created"].as_i64(), made["annotation"]["kind"].as_str()), (Some(1_700_000_000_000), Some("highlight")));

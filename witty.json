@@ -7,7 +7,7 @@
   "license": "AGPL-3.0-or-later",
   "repo": "wittywilla/WittyComics",
   "status": "incomplete",
-  "statusNote": "The server doesn't call this module to take a comic apart yet: the reader entry has no `book` flag at the pinned SDK, so the view's page and count calls aren't answered by the routes written for them. A comic's poster is its page as it is, not scaled, and only if it is 2 MB or less. The memory of the child that reads RAR, 7-Zip and TAR comics isn't capped on Windows. Without a `book` flag on the reader entry (not in the manifest schema at the pinned SDK) the host does not call the routes written for it (TODO: add `book: true`).",
+  "statusNote": "The server doesn't call this module to take a comic apart yet: the reader entry has no `book` flag at the pinned SDK, so the view's page and count calls aren't answered by the routes written for them. A comic's poster is its page as it is, not scaled, and only if it is 2 MB or less. The memory of the child that reads RAR, 7-Zip and TAR comics isn't capped on Windows.",
   "api": "7",
   "server": ">=0.10.0-alpha <0.11.0",
   "summary": "Comics and manga: pages, spreads, vertical strips, either reading direction.",
