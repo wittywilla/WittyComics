@@ -221,9 +221,10 @@ async fn a_person_may_keep_20000_annotations_in_a_comic_and_no_more() {
     s.put("12", vec![("a.cbz".into(), zip(&[("1.png", &png(1, 100))]))]);
     let db = Db::at(rusqlite::Connection::open_in_memory().unwrap(), Box::new(|| 5)).unwrap();
     let new = wittycomics::store::NewAnnotation { kind: "bookmark".into(), ..Default::default() };
-    for _ in 0..wittycomics::store::MAX_ANNOTATIONS {
-        db.add_annotation(1, "12", &new).unwrap();
-    }
+    // Nineteen thousand nine hundred and ninety nine are there; the 20000th is the last the person may add.
+    db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 19999) INSERT INTO annotations (user_id, item_id, kind, created) SELECT 1, '12', 'bookmark', 0 FROM n");
+    db.add_annotation(1, "12", &new).unwrap();
+    assert_eq!(db.annotations(1, "12").unwrap().len() as i64, wittycomics::store::MAX_ANNOTATIONS);
     let e: Fail = db.add_annotation(1, "12", &new).unwrap_err().into();
     assert_eq!((e.status, e.code), (409, "COMICS409"));
     // Another person, another comic: not affected.

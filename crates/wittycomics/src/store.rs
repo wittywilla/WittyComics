@@ -373,6 +373,12 @@ impl Db {
         Ok(())
     }
 
+    /// Runs statements that change rows, for tests that need a database that is already full.
+    #[doc(hidden)]
+    pub fn exec(&self, sql: &str) {
+        self.c().execute_batch(sql).unwrap();
+    }
+
     /// How many rows a query counts. For tests of what a delete left.
     #[doc(hidden)]
     pub fn count(&self, sql: &str) -> i64 {
