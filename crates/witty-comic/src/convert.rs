@@ -19,6 +19,8 @@ pub const MAX_PIXELS: u64 = 25_000_000;
 const MAX_ALLOC: u64 = 400 << 20;
 /// The quality of a converted page: pages are read, not archived.
 const PAGE_QUALITY: u8 = 90;
+/// The longest side of a converted page: more is not seen on a screen, and costs the network and the browser's memory.
+pub const PAGE_LONG_SIDE: u32 = 2560;
 /// The quality of a poster.
 const POSTER_QUALITY: u8 = 85;
 
@@ -123,7 +125,7 @@ pub fn page_jpeg(kind: crate::Picture, bytes: &[u8]) -> Result<Vec<u8>> {
         crate::Picture::Tiff => decode(bytes, ImageFormat::Tiff)?,
         _ => return Err(Error::Picture),
     };
-    to_jpeg(&raster, PAGE_QUALITY)
+    to_jpeg(&fit(raster, PAGE_LONG_SIDE, PAGE_LONG_SIDE, image::imageops::FilterType::Triangle)?, PAGE_QUALITY)
 }
 
 /// A JPEG that fits in `max_width` by `max_height` (never larger than the picture), for a poster: from
@@ -140,13 +142,18 @@ pub fn poster_jpeg(bytes: &[u8], max_width: u32, max_height: u32) -> Option<Vec<
         crate::Picture::Tiff => decode(bytes, ImageFormat::Tiff).ok()?,
         crate::Picture::Avif | crate::Picture::Heic => return None,
     };
+    to_jpeg(&fit(raster, max_width, max_height, image::imageops::FilterType::Lanczos3).ok()?, POSTER_QUALITY).ok()
+}
+
+/// The raster made to fit in the box, keeping its proportions; never made larger.
+fn fit(raster: Raster, max_width: u32, max_height: u32, filter: image::imageops::FilterType) -> Result<Raster> {
     let (w, h) = (raster.width, raster.height);
-    if w <= max_width && h <= max_height && w * h < 1 << 20 {
-        return to_jpeg(&raster, POSTER_QUALITY).ok();
+    if w <= max_width && h <= max_height {
+        return Ok(raster);
     }
-    let scale = (f64::from(max_width) / f64::from(w)).min(f64::from(max_height) / f64::from(h)).min(1.0);
+    let scale = (f64::from(max_width) / f64::from(w)).min(f64::from(max_height) / f64::from(h));
     let (nw, nh) = (((f64::from(w) * scale).round() as u32).max(1), ((f64::from(h) * scale).round() as u32).max(1));
-    let rgb = image::RgbImage::from_raw(w, h, raster.rgb)?;
-    let small = image::imageops::resize(&rgb, nw, nh, image::imageops::FilterType::Lanczos3);
-    to_jpeg(&Raster { width: nw, height: nh, rgb: small.into_raw() }, POSTER_QUALITY).ok()
+    let rgb = image::RgbImage::from_raw(w, h, raster.rgb).ok_or(Error::Damaged)?;
+    let small = image::imageops::resize(&rgb, nw, nh, filter);
+    Ok(Raster { width: nw, height: nh, rgb: small.into_raw() })
 }

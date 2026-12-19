@@ -89,6 +89,13 @@ fn pages_that_lie_or_break_are_damaged_not_a_crash() {
 }
 
 #[test]
+fn a_large_page_is_made_to_fit_two_and_a_half_thousand_pixels() {
+    let t = tiff(DynamicImage::ImageRgb8(halves(3200, 1600, [200, 30, 30], [20, 40, 220])));
+    let p = Page::new(t).unwrap();
+    assert_eq!(decoded(&p.bytes).dimensions(), (2560, 1280));
+}
+
+#[test]
 fn a_page_with_too_many_pixels_is_refused_by_its_header() {
     let t = tiff(DynamicImage::ImageLuma8(image::GrayImage::new(8000, 4000)));
     const { assert!(8000 * 4000 > MAX_PIXELS) };
