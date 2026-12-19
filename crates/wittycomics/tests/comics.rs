@@ -330,3 +330,31 @@ async fn a_comic_gets_its_poster_once_and_an_admins_picture_stays() {
     s.put("5", book("e.cbz", zip(&[("1.jxl", &noise(1, 300))])));
     assert_eq!(scan::poster(&c, &h, &pics, &db, "5").await.unwrap(), Poster::NoPicture);
 }
+
+/// With the real DjVuLibre, when it is installed (the test says so and passes when it isn't): the module asks the
+/// host for its tools, draws a page of a book made with `cjb2`, and counts its pages.
+#[tokio::test]
+async fn real_djvulibre_draws_a_page_through_the_module() {
+    let lookup = witty_comic::djvu::ToolLookup::new();
+    let (Some(ddjvu), Some(cjb2)) = (lookup.find("ddjvu"), lookup.find("cjb2")) else {
+        eprintln!("skipped: ddjvu and cjb2 (DjVuLibre) aren't on PATH");
+        return;
+    };
+    let d = tempfile::tempdir().unwrap();
+    let mut pbm = b"P4\n64 64\n".to_vec();
+    pbm.extend((0..64 * 8).map(|i| if (i / 8) % 2 == 0 { 0xF0u8 } else { 0x0F }));
+    let (src, out) = (d.path().join("in.pbm"), d.path().join("one.djvu"));
+    std::fs::write(&src, &pbm).unwrap();
+    assert!(std::process::Command::new(cjb2).arg(&src).arg(&out).status().unwrap().success(), "cjb2 failed");
+    let s = Server::new();
+    s.put("3", book("Real.djvu", std::fs::read(&out).unwrap()));
+    s.tools.lock().unwrap().push(("ddjvu".to_string(), ddjvu));
+    if let Some(p) = lookup.find("djvused") {
+        s.tools.lock().unwrap().push(("djvused".to_string(), p));
+    }
+    let (h, c) = (host(&s), comics(d.path()));
+    assert_eq!(c.info(&h, "3").await.unwrap(), 1);
+    let p = c.page(&h, "3", 0).await.unwrap();
+    assert!(p.content_type == "image/jpeg" && p.bytes.starts_with(&[0xff, 0xd8, 0xff]));
+    assert_eq!(c.page(&h, "3", 1).await.unwrap_err().code, "nopage");
+}

@@ -59,7 +59,7 @@ const answers = {
     if (comic === 'djvu') throw problem(422, 'needsdjvu', 'This DjVu book needs DjVuLibre.', { fix: 'Install DjVuLibre on the server.' })
     return { pages: ${PAGES} }
   },
-  'reader.page': (p) => ({ url: location.origin + '/api/reader/page-' + comic + '-' + p.n + '.png?ticket=t' }),
+  'reader.page': (p) => (window.__log.push(['page', p.n]), { url: location.origin + '/api/reader/page-' + comic + '-' + p.n + '.png?ticket=t' }),
   'reader.progress': (p) => { window.__log.push(['progress', p.position, p.total]); return {} },
   'reader.report': (p) => { window.__log.push(['report', p.level, p.message, p.detail]); return {} },
   'settings.get': async () => (await (await fetch('/api/person-settings')).json()),

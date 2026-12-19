@@ -154,6 +154,13 @@ try {
   assert.match(await run('document.querySelector(".comic-stage img").alt', view), /Page 1 of 6/, 'a page has words for a screen reader')
   assert.equal(await run('getComputedStyle(document.body).backgroundColor', view), 'rgb(16, 18, 22)', 'the colours are the host\'s: --surface')
   await shot('page')
+  // The next three pages are asked for ahead (and the one after the three is not).
+  await until('the next three pages are asked for ahead', () => logged(/\["page",1\].*\["page",2\].*\["page",3\]/))
+  assert.ok(!(await logged(/\["page",4\]/)), 'only three ahead')
+  // The bars hide after a few seconds and the tap in the middle brings them back.
+  await until('the bars hide', () => run("!!document.querySelector('.reader-bar.hidden')", view), 8000)
+  await run("document.querySelector('.comic-stage').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: window.innerWidth / 2, clientY: 100 }))", view)
+  await until('the bars come back', () => run("!document.querySelector('.reader-bar.hidden')", view))
 
   // Arrows turn the page and the host is told where the person is; the next pages are asked for before they are turned to.
   await key(view, 'ArrowRight')
@@ -169,6 +176,16 @@ try {
   await run("document.querySelector('.comic-stage').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: window.innerWidth - 10, clientY: 100 }))", view)
   await until('a tap on the right turns the page', async () => /Page 2 of 6/.test(await text(view)))
   assert.equal(await run("document.querySelector('input[type=range]').max", view), '5')
+  // A swipe to the left turns the page forward in a left to right comic, and Space and Page Up turn it too.
+  const swipe = (from, to) => run(`(() => { const t = document.querySelector('.comic-stage'); const touch = (x) => new Touch({ identifier: 1, target: t, clientX: x, clientY: 200 }); t.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(${from})], changedTouches: [touch(${from})] })); t.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(${to})] })) })()`, view)
+  await swipe(600, 400)
+  await until('a swipe to the left turns the page forward', async () => /Page 3 of 6/.test(await text(view)))
+  await swipe(400, 600)
+  await until('a swipe to the right turns it back', async () => /Page 2 of 6/.test(await text(view)))
+  await key(view, ' ')
+  await until('space goes on', async () => /Page 3 of 6/.test(await text(view)))
+  await key(view, 'PageUp')
+  await until('Page Up goes back', async () => /Page 2 of 6/.test(await text(view)))
 
   // Reading settings: a spread, and what is chosen is kept for this comic with the module.
   await click(view, '[aria-label="Reading settings"]')
@@ -178,14 +195,33 @@ try {
   await key(view, 'Escape')
   await until('the sheet closes', () => run("!document.querySelector('.seg')", view))
   await until('two pages show', async () => (await run("document.querySelectorAll('.comic-stage img').length", view)) === 2)
+  // The cover is alone, then the pairs.
+  await key(view, 'Home')
+  await until('the cover is alone', async () => (await run("document.querySelectorAll('.comic-stage img').length", view)) === 1)
+  await key(view, 'ArrowRight')
+  await until('then a pair', async () => (await run("document.querySelectorAll('.comic-stage img').length", view)) === 2)
   await shot('spread')
+  // Fit width: the page is as wide as the screen (the choice is kept like the others).
+  await click(view, '[aria-label="Reading settings"]')
+  assert.match(await text(view), /Tap the sides of the page or swipe to turn pages/, 'the settings say how to turn pages')
+  await clickText(view, '.seg button', 'Fit width')
+  await until('the page fits the width', () => run("!!document.querySelector('.reader.fit-width')", view))
+  await clickText(view, '.seg button', 'Fit height')
+  await until('the page fits the height again', () => run("!!document.querySelector('.reader.fit-height')", view))
+  await key(view, 'Escape')
   // Direction right to left: the arrows turn the other way, the spread is mirrored.
   await click(view, '[aria-label="Reading settings"]')
   await clickText(view, '.seg button', 'Right to left (manga)')
   await key(view, 'Escape')
   await key(view, 'Home')
+  assert.equal(await run("document.querySelector('.reader-foot .ibtn').getAttribute('aria-label')", view), 'Next page', 'the left button goes on in a right to left comic')
   await key(view, 'ArrowLeft')
   await until('the left arrow goes on in a right to left comic', async () => !/Page 1 of 6/.test(await text(view)))
+  // Escape closes the comic (the host is asked to close the view).
+  await run('window.__log.length = 0')
+  await key(view, 'Escape')
+  await until('Escape asks the host to close the view', () => logged(/\["close"\]/))
+  await run('window.__log.length = 0')
   // The strip: every page, in order, and the page in the middle of the screen is the place.
   await click(view, '[aria-label="Reading settings"]')
   await clickText(view, '.seg button', 'Scroll')
@@ -211,6 +247,7 @@ try {
   await key(view, 'End')
   await until('the page that can\'t be shown says so', async () => /Page 6 can't be shown/.test(await text(view)))
   await until('the host hears of it', () => logged(/\["report","warn","a comic page could not be shown",\{"page":"6"\}\]/))
+  assert.match(await text(view), /Try again/)
   await shot('missing')
   bad.length = 0 // the picture's refusal is a failed request, on purpose
 
