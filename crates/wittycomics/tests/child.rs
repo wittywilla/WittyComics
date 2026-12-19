@@ -22,7 +22,10 @@ async fn a_tar_comic_is_taken_apart_by_the_modules_own_program() {
     let files: Vec<(&str, &[u8])> = names.iter().zip(&pages).map(|(n, p)| (n.as_str(), p.as_slice())).collect();
     let (s, d) = (Server::new(), tempfile::tempdir().unwrap());
     s.put("5", vec![("Strip.cbt".into(), tar(&files))]);
-    s.put("6", vec![("Strip.cbt".into(), tar(&[("ComicInfo.xml", b"<ComicInfo><Series>Made Up</Series></ComicInfo>"), ("a.png", &pages[0])]))]);
+    s.put(
+        "6",
+        vec![("Strip.cbt".into(), tar(&[("ComicInfo.xml", b"<ComicInfo><Series>Made Up</Series></ComicInfo>"), ("a.png", &pages[0])]))],
+    );
     let (h, c) = (host(&s), comics(d.path()));
     assert_eq!(c.info(&h, "5").await.unwrap(), 12);
     for i in [0usize, 5, 11, 3] {

@@ -73,11 +73,7 @@ impl Hosting for ClientHost {
     fn files<'a>(&'a self, item: &'a str) -> Fut<'a, Result<Vec<FileRef>, Fail>> {
         Box::pin(async move {
             let it = self.client.get_item(item, &GetItemParams::default()).await.map_err(|p| Fail::from_host(&p))?;
-            Ok(it
-                .files
-                .into_iter()
-                .map(|f| FileRef { index: f.index, size: f.size.max(0) as u64, name: f.name, path: f.path })
-                .collect())
+            Ok(it.files.into_iter().map(|f| FileRef { index: f.index, size: f.size.max(0) as u64, name: f.name, path: f.path }).collect())
         })
     }
 

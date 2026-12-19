@@ -35,11 +35,17 @@ fn comics(dir: &std::path::Path) -> Comics {
 
 #[test]
 fn the_router_and_api_json_name_the_same_operations() {
-    let api: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../api.json")).unwrap()).unwrap();
+    let api: Value =
+        serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../api.json")).unwrap()).unwrap();
     let mut documented = Vec::new();
     for (path, item) in api["paths"].as_object().unwrap() {
         for (method, op) in item.as_object().unwrap() {
-            documented.push((method.to_uppercase(), path.clone(), op["operationId"].as_str().unwrap().to_string(), op["x-witty-auth"].as_str().unwrap().to_string()));
+            documented.push((
+                method.to_uppercase(),
+                path.clone(),
+                op["operationId"].as_str().unwrap().to_string(),
+                op["x-witty-auth"].as_str().unwrap().to_string(),
+            ));
         }
     }
     let mut routed: Vec<(String, String, String)> = ROUTES.iter().map(|(m, p, o)| (m.to_string(), p.to_string(), o.to_string())).collect();
@@ -69,7 +75,15 @@ async fn info_and_pages_answer_what_the_host_asks_with_the_right_content_type() 
     let p = routes::do_page(&c, &h, "12", "0").await.unwrap();
     assert_eq!(p.content_type, "image/png");
     // Not a page number, past the end, not an item id, not found.
-    for (item, n, status) in [("12", "x", 404), ("12", "-1", 404), ("12", "2", 404), ("12", "99999999999999999999", 404), ("../x", "0", 404), ("", "0", 404), ("nothing", "0", 404)] {
+    for (item, n, status) in [
+        ("12", "x", 404),
+        ("12", "-1", 404),
+        ("12", "2", 404),
+        ("12", "99999999999999999999", 404),
+        ("../x", "0", 404),
+        ("", "0", 404),
+        ("nothing", "0", 404),
+    ] {
         let e = routes::do_page(&c, &h, item, n).await.err().unwrap();
         assert_eq!(e.status, status, "{item} {n}");
     }
@@ -134,7 +148,10 @@ async fn annotations_are_kept_per_person_and_per_comic() {
         let (h, st, who, item, body) = (h.clone(), &st, who.clone(), item.to_string(), body.to_string());
         async move { routes::do_add_annotation(st, &h, &who, &item, body.as_bytes()).await }
     };
-    let (status, made) = add(&who(1), "12", r#"{"annotation":{"kind":"highlight","chapter":4,"pos":0.5,"quote":"q","color":"yellow","note":"n"}}"#).await.unwrap();
+    let (status, made) =
+        add(&who(1), "12", r#"{"annotation":{"kind":"highlight","chapter":4,"pos":0.5,"quote":"q","color":"yellow","note":"n"}}"#)
+            .await
+            .unwrap();
     assert_eq!(status, 201);
     let id = made["annotation"]["id"].as_i64().unwrap();
     assert_eq!((made["annotation"]["created"].as_i64(), made["annotation"]["kind"].as_str()), (Some(1_700_000_000_000), Some("highlight")));
@@ -142,7 +159,14 @@ async fn annotations_are_kept_per_person_and_per_comic() {
     add(&who(2), "12", r#"{"annotation":{"kind":"bookmark","chapter":9}}"#).await.unwrap();
     add(&who(1), "13", r#"{"annotation":{"kind":"ink","chapter":0,"data":"{}"}}"#).await.unwrap();
     // Each person sees their own, in the order of the pages.
-    let list = |w: i64, item: &str| routes::do_annotations(&st, &who(w), item).unwrap().1["annotations"].as_array().unwrap().iter().map(|a| a["chapter"].as_i64().unwrap()).collect::<Vec<_>>();
+    let list = |w: i64, item: &str| {
+        routes::do_annotations(&st, &who(w), item).unwrap().1["annotations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["chapter"].as_i64().unwrap())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(list(1, "12"), [2, 4]);
     assert_eq!(list(2, "12"), [9]);
     assert_eq!(list(1, "13"), [0]);
@@ -154,7 +178,10 @@ async fn annotations_are_kept_per_person_and_per_comic() {
     // The person's own change what the patch names, and nothing else.
     routes::do_update_annotation(&st, &who(1), "12", &id.to_string(), br#"{"patch":{"note":"changed","pos":0.75}}"#).unwrap();
     let a = routes::do_annotations(&st, &who(1), "12").unwrap().1["annotations"][1].clone();
-    assert_eq!((a["note"].as_str(), a["pos"].as_f64(), a["quote"].as_str(), a["color"].as_str(), a["chapter"].as_i64()), (Some("changed"), Some(0.75), Some("q"), Some("yellow"), Some(4)));
+    assert_eq!(
+        (a["note"].as_str(), a["pos"].as_f64(), a["quote"].as_str(), a["color"].as_str(), a["chapter"].as_i64()),
+        (Some("changed"), Some(0.75), Some("q"), Some("yellow"), Some(4))
+    );
     routes::do_delete_annotation(&st, &who(1), "12", &id.to_string()).unwrap();
     assert_eq!(list(1, "12"), [2]);
     assert_eq!(routes::do_delete_annotation(&st, &who(1), "12", &id.to_string()).unwrap_err().status, 404);
@@ -240,7 +267,12 @@ fn what_an_account_kept_goes_with_it_and_so_does_what_a_removed_item_had() {
     st.heard("library.item.removed", &json!({"item": "a"})).unwrap();
     assert_eq!((db.count("SELECT COUNT(*) FROM annotations"), db.count("SELECT COUNT(*) FROM posters")), (0, 0));
     // Events that name nothing, or something else, do nothing.
-    for (k, d) in [("user.deleted", json!({})), ("user.deleted", json!({"user": 0})), ("library.item.removed", json!({"item": ""})), ("library.item.added", json!({"item": "x"}))] {
+    for (k, d) in [
+        ("user.deleted", json!({})),
+        ("user.deleted", json!({"user": 0})),
+        ("library.item.removed", json!({"item": ""})),
+        ("library.item.added", json!({"item": "x"})),
+    ] {
         st.heard(k, &d).unwrap();
     }
     assert_eq!(db.count("SELECT COUNT(*) FROM reader_settings"), 1);

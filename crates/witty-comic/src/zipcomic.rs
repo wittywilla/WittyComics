@@ -79,8 +79,7 @@ impl<S: RandomAccess> ZipComic<S> {
     /// `max` bytes: for the one small file a comic may carry besides its pages (ComicInfo.xml).
     /// `Ok(None)` when no entry has such a name; an entry above `max` is [`Error::TooBig`].
     pub fn read_named(&mut self, want: impl Fn(&str) -> bool, max: u64) -> Result<Option<Vec<u8>>> {
-        let Some(name) = self.zip.file_names().filter_map(|n| n.ok()).find(|n| !n.ends_with('/') && want(n)).map(|n| n.into_owned())
-        else {
+        let Some(name) = self.zip.file_names().filter_map(|n| n.ok()).find(|n| !n.ends_with('/') && want(n)).map(|n| n.into_owned()) else {
             return Ok(None);
         };
         let idx = self.zip.index_for_name(&name).ok_or(Error::NoSuchPage)?;

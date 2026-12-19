@@ -283,7 +283,13 @@ mod tests {
         assert_eq!(i.genres, ["Action", "Comedy"]);
         assert_eq!((i.reading(), i.content_rating(), i.cover), (Some("rtl"), Some("PG-13"), Some(1)));
         let f = i.fields();
-        for (k, v) in [("series", json!("Test Series")), ("number", json!("12")), ("year", json!(2021)), ("reading", json!("rtl")), ("writer", json!("A. Writer"))] {
+        for (k, v) in [
+            ("series", json!("Test Series")),
+            ("number", json!("12")),
+            ("year", json!(2021)),
+            ("reading", json!("rtl")),
+            ("writer", json!("A. Writer")),
+        ] {
             assert_eq!(f[k], v, "{k}");
         }
     }
@@ -311,7 +317,18 @@ mod tests {
     #[test]
     fn age_ratings_become_content_ratings() {
         let r = |a: &str| parse(format!("<ComicInfo><AgeRating> {a} </AgeRating></ComicInfo>").as_bytes()).content_rating();
-        for (a, want) in [("Everyone", Some("G")), ("EVERYONE 10+", Some("PG")), ("Teen", Some("PG-13")), ("Mature 17+", Some("R")), ("M", Some("R")), ("MA15+", Some("MA15+")), ("Adults Only 18+", Some("18")), ("X18+", Some("18")), ("R18+", Some("18")), ("Unknown", None)] {
+        for (a, want) in [
+            ("Everyone", Some("G")),
+            ("EVERYONE 10+", Some("PG")),
+            ("Teen", Some("PG-13")),
+            ("Mature 17+", Some("R")),
+            ("M", Some("R")),
+            ("MA15+", Some("MA15+")),
+            ("Adults Only 18+", Some("18")),
+            ("X18+", Some("18")),
+            ("R18+", Some("18")),
+            ("Unknown", None),
+        ] {
             assert_eq!(r(a), want, "{a}");
         }
     }

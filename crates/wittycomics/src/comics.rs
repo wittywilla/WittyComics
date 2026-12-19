@@ -356,7 +356,8 @@ impl Comics {
 /// Takes ComicInfo.xml out of an archive file with a child, if it has one.
 fn unpack_info(runner: &Runner, path: &Path, root: &Path, key: &str, cancel: &Cancel) -> Result<Option<Vec<u8>>, ComicError> {
     let listing = runner.list(path, witty_comic::SCAN_BUDGET, cancel)?;
-    let Some(name) = listing.names().find(|n| n.to_ascii_lowercase().rsplit('/').next() == Some("comicinfo.xml")).map(str::to_string) else {
+    let Some(name) = listing.names().find(|n| n.to_ascii_lowercase().rsplit('/').next() == Some("comicinfo.xml")).map(str::to_string)
+    else {
         return Ok(None);
     };
     let dir = witty_comic::comic_dir(root, key);

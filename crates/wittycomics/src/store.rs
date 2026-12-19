@@ -72,8 +72,7 @@ impl From<Error> for Fail {
     }
 }
 
-const MIGRATIONS: &[&str] = &[
-    "CREATE TABLE IF NOT EXISTS annotations (
+const MIGRATIONS: &[&str] = &["CREATE TABLE IF NOT EXISTS annotations (
 	   id INTEGER PRIMARY KEY AUTOINCREMENT,
 	   user_id INTEGER NOT NULL,
 	   item_id TEXT NOT NULL,
@@ -94,8 +93,7 @@ const MIGRATIONS: &[&str] = &[
 	   json TEXT NOT NULL);
 	 CREATE TABLE IF NOT EXISTS posters (
 	   item_id TEXT PRIMARY KEY,
-	   key TEXT NOT NULL);",
-];
+	   key TEXT NOT NULL);"];
 
 /// An annotation as the reader's kit has it (WittyInk's `Ann`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -301,7 +299,8 @@ impl Db {
     /// Adds one, unless the person has [`MAX_ANNOTATIONS`] in this comic already.
     pub fn add_annotation(&self, user: i64, item: &str, a: &NewAnnotation) -> Result<Annotation, Error> {
         let c = self.c();
-        let n: i64 = c.query_row("SELECT COUNT(*) FROM annotations WHERE user_id = ? AND item_id = ?", params![user, item], |r| r.get(0))?;
+        let n: i64 =
+            c.query_row("SELECT COUNT(*) FROM annotations WHERE user_id = ? AND item_id = ?", params![user, item], |r| r.get(0))?;
         if n >= MAX_ANNOTATIONS {
             return Err(Error::TooMany);
         }
@@ -353,7 +352,10 @@ impl Db {
 
     /// Notes that an item's poster was made from this comic.
     pub fn put_poster_key(&self, item: &str, key: &str) -> Result<(), Error> {
-        self.c().execute("INSERT INTO posters (item_id, key) VALUES (?, ?) ON CONFLICT(item_id) DO UPDATE SET key = excluded.key", params![item, key])?;
+        self.c().execute(
+            "INSERT INTO posters (item_id, key) VALUES (?, ?) ON CONFLICT(item_id) DO UPDATE SET key = excluded.key",
+            params![item, key],
+        )?;
         Ok(())
     }
 

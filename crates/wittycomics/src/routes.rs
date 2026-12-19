@@ -194,7 +194,12 @@ async fn add_annotation(witty::web::State(app): AppState, cx: Cx, Path(item): Pa
     done(do_add_annotation(&app.state, &ClientHost::person(&cx), &who(&cx)?, &item, &b).await)
 }
 
-async fn update_annotation(witty::web::State(app): AppState, cx: Cx, Path((item, id)): Path<(String, String)>, b: Bytes) -> Result<Response, Fail> {
+async fn update_annotation(
+    witty::web::State(app): AppState,
+    cx: Cx,
+    Path((item, id)): Path<(String, String)>,
+    b: Bytes,
+) -> Result<Response, Fail> {
     done(do_update_annotation(&app.state, &who(&cx)?, &item, &id, &b))
 }
 

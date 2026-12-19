@@ -14,10 +14,10 @@ use std::sync::Mutex;
 use witty::module::Describe;
 use witty_comic::Runner;
 use wittycomics::comics::{Comics, POSTER_MAX};
+use wittycomics::model::Fail;
 use wittycomics::ranges::Fut;
 use wittycomics::scan::{self, Pictures, Poster, Put};
 use wittycomics::store::Db;
-use wittycomics::model::Fail;
 
 fn comics(dir: &Path) -> Comics {
     Comics::new(Some(dir.join("cache")), Runner::InProcess)
@@ -74,7 +74,13 @@ async fn pages_that_arent_there_and_items_nobody_may_see_are_not_found() {
 
 #[tokio::test]
 async fn pages_a_browser_cant_show_stay_listed_and_say_so() {
-    let z = zip(&[("1.jpg", &jpeg(1, 500)), ("2.jxl", &noise(2, 500)), ("3.tif", &noise(3, 500)), ("4.heic", &noise(4, 500)), ("5.png", &png(5, 500))]);
+    let z = zip(&[
+        ("1.jpg", &jpeg(1, 500)),
+        ("2.jxl", &noise(2, 500)),
+        ("3.tif", &noise(3, 500)),
+        ("4.heic", &noise(4, 500)),
+        ("5.png", &png(5, 500)),
+    ]);
     let (s, d) = (Server::new(), tempfile::tempdir().unwrap());
     s.put("7", book("a.cbz", z));
     let (h, c) = (host(&s), comics(d.path()));
@@ -103,7 +109,8 @@ async fn a_comic_that_is_no_archive_is_damaged_not_a_crash() {
 
 fn tar_comic(extra: &[(&str, &[u8])]) -> Vec<u8> {
     let (p1, p2, p3) = (png(1, 3000), png(2, 3000), png(3, 3000));
-    let mut files: Vec<(&str, &[u8])> = vec![("pages/p10.png", &p3), ("pages/p2.png", &p2), ("pages/p1.png", &p1), ("readme.txt", b"made up")];
+    let mut files: Vec<(&str, &[u8])> =
+        vec![("pages/p10.png", &p3), ("pages/p2.png", &p2), ("pages/p1.png", &p1), ("readme.txt", b"made up")];
     files.extend_from_slice(extra);
     tar(&files)
 }
@@ -242,12 +249,20 @@ async fn a_scan_is_told_what_comicinfo_says() {
     s.put("1", book("Books/Made Up 4.cbz", zip(&[("1.png", &png(1, 800)), ("2.png", &png(2, 800)), ("sub/comicinfo.XML", info)])));
     s.put("2", book("Manga/Series/Vol 1.cbz", zip(&[("1.png", &png(1, 800))])));
     s.put("3", book("Books/Plain.cbz", zip(&[("1.png", &png(1, 800))])));
-    s.put("4", book("Series/Vol 1.cbt", tar(&[("1.png", &png(1, 800)), ("ComicInfo.xml", b"<ComicInfo><Series>Tarred</Series><Number>7</Number></ComicInfo>")])));
+    s.put(
+        "4",
+        book(
+            "Series/Vol 1.cbt",
+            tar(&[("1.png", &png(1, 800)), ("ComicInfo.xml", b"<ComicInfo><Series>Tarred</Series><Number>7</Number></ComicInfo>")]),
+        ),
+    );
     s.put("5", book("Broken.cbz", noise(3, 100)));
     let (h, c) = (host(&s), comics(d.path()));
     let one = scan::describe(&c, &h, &describe_of("1")).await.unwrap();
     assert_eq!((one.title.as_deref(), one.year), (Some("The Title"), Some(2020)));
-    for (k, v) in [("series", "Made Up"), ("number", "4"), ("volume", "2"), ("writer", "A. Writer"), ("reading", "rtl"), ("contentRating", "PG-13")] {
+    for (k, v) in
+        [("series", "Made Up"), ("number", "4"), ("volume", "2"), ("writer", "A. Writer"), ("reading", "rtl"), ("contentRating", "PG-13")]
+    {
         assert_eq!(one.fields[k], v, "{k}");
     }
     assert_eq!(one.fields["pages"], 2);
