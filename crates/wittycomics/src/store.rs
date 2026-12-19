@@ -372,7 +372,7 @@ impl Db {
     }
 
     /// How many rows a query counts. For tests of what a delete left.
-    #[cfg(test)]
+    #[doc(hidden)]
     pub fn count(&self, sql: &str) -> i64 {
         self.c().query_row(sql, [], |r| r.get(0)).unwrap()
     }
