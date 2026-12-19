@@ -91,7 +91,7 @@ fn pages_that_lie_or_break_are_damaged_not_a_crash() {
 #[test]
 fn a_page_with_too_many_pixels_is_refused_by_its_header() {
     let t = tiff(DynamicImage::ImageLuma8(image::GrayImage::new(8000, 4000)));
-    assert!(8000 * 4000 > MAX_PIXELS);
+    const { assert!(8000 * 4000 > MAX_PIXELS) };
     assert_eq!(Page::new(t).unwrap_err(), Error::PageTooBig);
 }
 
