@@ -245,6 +245,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "Never for a comic: a book that has chapters would answer here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
+          },
           "409": {
             "description": "A comic has no chapters (WM4016).",
             "content": {
@@ -299,6 +309,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "Never for a comic: a book that has text would answer here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
+          },
           "409": {
             "description": "A comic has no text to search (WM4016).",
             "content": {
