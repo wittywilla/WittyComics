@@ -118,12 +118,6 @@
         ".cbz",
         ".djv",
         ".djvu"
-      ],
-      "facets": [
-        {
-          "id": "series",
-          "label": "Series"
-        }
       ]
     },
     "checks": [
