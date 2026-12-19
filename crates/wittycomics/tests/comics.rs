@@ -75,11 +75,16 @@ async fn pages_that_arent_there_and_items_nobody_may_see_are_not_found() {
 #[tokio::test]
 async fn pages_a_browser_cant_show_are_converted_or_say_so() {
     let mut tif = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(32, 24, image::Rgb([200, 30, 30]))).write_to(&mut tif, image::ImageFormat::Tiff).unwrap();
-    let mut x = Vec::new();
-    zune_jpegxl::JxlSimpleEncoder::new(&[60u8; 16 * 16 * 3], zune_core::options::EncoderOptions::new(16, 16, zune_core::colorspace::ColorSpace::RGB, zune_core::bit_depth::BitDepth::Eight))
-        .encode(&mut x)
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(32, 24, image::Rgb([200, 30, 30])))
+        .write_to(&mut tif, image::ImageFormat::Tiff)
         .unwrap();
+    let mut x = Vec::new();
+    zune_jpegxl::JxlSimpleEncoder::new(
+        &[60u8; 16 * 16 * 3],
+        zune_core::options::EncoderOptions::new(16, 16, zune_core::colorspace::ColorSpace::RGB, zune_core::bit_depth::BitDepth::Eight),
+    )
+    .encode(&mut x)
+    .unwrap();
     let heic = [0, 0, 0, 0x18, b'f', b't', b'y', b'p', b'h', b'e', b'i', b'c', 0, 0, 0, 0, b'm', b'i', b'f', b'1', b'h', b'e', b'i', b'c'];
     let z = zip(&[
         ("1.jpg", &jpeg(1, 500)),

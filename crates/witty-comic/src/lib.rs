@@ -13,11 +13,11 @@
 
 mod archive;
 mod cache;
+pub mod convert;
 pub mod djvu;
 mod error;
 mod kind;
 mod names;
-pub mod convert;
 mod picture;
 mod proc;
 mod source;

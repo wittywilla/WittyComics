@@ -91,10 +91,8 @@ pub fn decode(bytes: &[u8], format: ImageFormat) -> Result<Raster> {
 
 /// A JPEG XL picture as sRGB.
 pub fn decode_jxl(bytes: &[u8]) -> Result<Raster> {
-    let mut image = JxlImage::builder()
-        .alloc_tracker(AllocTracker::with_limit(MAX_ALLOC as usize))
-        .read(bytes)
-        .map_err(|_| Error::Damaged)?;
+    let mut image =
+        JxlImage::builder().alloc_tracker(AllocTracker::with_limit(MAX_ALLOC as usize)).read(bytes).map_err(|_| Error::Damaged)?;
     check_size(image.width(), image.height())?;
     if matches!(image.pixel_format(), PixelFormat::Cmyk | PixelFormat::Cmyka) {
         return Err(Error::Picture);
