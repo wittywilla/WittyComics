@@ -32,21 +32,18 @@ WittyComics was a TypeScript web bundle (module API 6) and the server's Go code 
 | scan: ComicInfo.xml, `reading`, content rating | `comicinfo.rs` `parse`, `reading`, `content_rating`, `fields`; `scan.rs` `describe` |
 | scan: name parsing (series, issue, volume) | the host's own reading of the name stands (`scan.rs` `identify` gives no title; LIB-092) |
 | scan: comic cover | `comics.rs` `Comics::cover` (the page ComicInfo.xml calls the cover, else the first), `scan.rs` `poster` (host call `putItemPicture`, kind `poster`; 409 from an administrator's picture is left alone) |
-| the server's person data for a book (progress, annotations) | progress stays the host's (`witty.reader.progress`); annotations and settings are `store.rs` `Db` (rusqlite, `<data>/db/comics.db`), routes `listAnnotations`, `addAnnotation`, `updateAnnotation`, `deleteAnnotation`, `getReaderSettings`, `putReaderSettings` |
+| the server's person data for a book (progress, annotations) | progress stays the host's (`witty.reader.progress`); annotations and settings are `store.rs` `Db` (rusqlite, `<data>/db/comics.db`), routes `listAnnotations`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `getReaderSettings`, `putReaderSettings` |
 | account deletion | `state.rs` `State::heard` on `user.deleted` (and `library.item.removed` for a removed item) |
 | backup, restore, uninstall | `state.rs` `State::{flush, quiesce, restore, uninstall}`, wired in `main.rs` |
 | DjVu tools missing | `main.rs` `djvu_check` (`extends.checks` id `djvu`: the administrator's diagnostics say it and what to install), plus the settings page's note and `screens.json` |
 
-## The reader kit
+## The reader kit and WittyInk
 
-`web/witty-reader.js` is the SDK's `sdk/ts/reader.js` with these changes, because the host is losing `reader.annotations`, `reader.settings` and `reader.define` for modules that have their own routes:
+The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commit `8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e`, no tag yet) and builds its host with `adaptHost(witty, await readerHost(witty))`. `web/witty-reader.js` is the SDK's `sdk/ts/reader.js` cut down to a comic and made to read every format the module claims (not only `cbz`); the kit supplies annotations, settings and the rest from this module's routes, by the operation ids it names (`listAnnotations`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `getReaderSettings`, `putReaderSettings`; there is no `define`, a comic has no dictionary, so `getReaderSettings` never says `define: true`). Bodies are the kit's: the annotation itself, the fields to change, `{ values }`.
 
-- a comic is every format the module claims, not only `cbz`;
-- annotations and the reader settings are this module's routes (`witty.call('listAnnotations' ...)`), with the item in the path;
-- `settings.get('wittycomics')` answers the person's `settings.json` values (`witty.settings.get()`), `settings.save` keeps them (`witty.settings.save`);
-- `choices` is new: what a person chose for each comic, in the reader settings document, at most 150 comics (the least recently saved go first) and always within 16 KB;
-- a comic that can't be opened (DjVu without its tools, a damaged file) still gives a host, with `failure`, so the reader says why;
-- no epub, pdf or dictionary.
+- `personSettings` (new) is the person's `settings.json` values (layout, direction, fit) for a comic never opened; `choicesOf` keeps what a person chose for each comic as `books` inside the reader settings (at most 150 comics, the least recently saved go first, always within 16 KB).
+- A comic that can't be opened (DjVu without its tools, a damaged file) still gives a host, with `failure`, so the reader says why.
+- The `reader.ink` feature (`features.use`, optional): `getReaderSettings` merges WittyInk's study-tool choices in with `witty_ink::fetch`, `putReaderSettings` keeps the reader's own and sends the study tools' on with `witty_ink::store` (a value WittyInk refuses is the person's 400). Without WittyInk they are dropped. Crate `witty-ink`, rev `8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e`. Tests: `routes.rs` `reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink`.
 
 ## Tests
 
@@ -91,4 +88,6 @@ What the SDK and the host could not do, and what was done instead.
 - **Setting labels.** `settings.json` has plain `enum`s; the SDK has no labels for them, so the values `single`, `double`, `strip` are shown as they are.
 - **A child's memory on Windows.** `witty_comic::worker` limits a Linux child's address space; on Windows it runs in a job object that ends with it, at a lower priority, but cannot cap its memory: `win32job` 2.1.0's `ExtendedLimitInfo` field is `pub(crate)`, and only the working set can be limited without `unsafe` (the crate forbids it). Named gap.
 - **Events wake the module for every item added anywhere.** `library.item.added` and `.changed` are not filtered by library kind, so the process starts for a song too and goes away again at once (`kind` is checked before any call). A filter on the subscription would keep it asleep.
-- **`witty.copy` and `witty.open`** are not used by this view.
+- **`witty.copy` and `witty.open`** are not in the SDK revision yet; the kit answers false for Copy and Open until then.
+- **WittyInk has no tag yet**, so the kit is pinned by commit (`8b5da94`).
+- **`features.use` per process.** WittyInk's own manifest lists `features.provide` under its process permissions; this manifest lists `features.use` only under `permissions` (see `witty check --strict` at the head).
