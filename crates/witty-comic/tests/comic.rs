@@ -2,7 +2,7 @@
 // Copyright (C) 2026 WittyWilla and contributors
 #![allow(missing_docs)]
 
-//! The comic parts of the Go books tests, and tests of what is new here: ZIP read in place,
+//! Tests of reading comics: ZIP read in place,
 //! pages unpacked into a cache, page answers.
 
 mod common;

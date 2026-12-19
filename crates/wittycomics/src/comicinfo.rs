@@ -188,7 +188,7 @@ pub fn parse(bytes: &[u8]) -> ComicInfo {
 }
 
 impl ComicInfo {
-    /// How the comic wants to be read: `rtl` for what says it is manga (as the server's Go did: a
+    /// How the comic wants to be read: `rtl` for what says it is manga (a
     /// `Manga` that starts with yes), `webtoon` for a web strip, else nothing said.
     pub fn reading(&self) -> Option<&'static str> {
         let m = self.manga.trim().to_ascii_lowercase();
@@ -210,7 +210,7 @@ impl ComicInfo {
         (!self.series.is_empty() && !num.is_empty()).then(|| format!("{} {}", self.series, num))
     }
 
-    /// The content rating an age rating stands for (the server's Go table), if it has one.
+    /// The content rating an age rating stands for, if it has one.
     pub fn content_rating(&self) -> Option<&'static str> {
         match self.age_rating.trim().to_ascii_lowercase().as_str() {
             "everyone" | "g" => Some("G"),
@@ -302,7 +302,7 @@ mod tests {
         assert!(i.fields().is_empty() && i.reading().is_none());
         assert_eq!(parse(b"not xml at all"), ComicInfo::default());
         assert_eq!(parse(b"").reading(), None);
-        // The server's Go took a Manga that starts with yes for right to left.
+        // A Manga that starts with yes reads right to left.
         assert_eq!(parse(b"<ComicInfo><Manga>Yes</Manga></ComicInfo>").reading(), Some("rtl"));
         assert_eq!(parse(b"<ComicInfo><Format>Webtoon</Format></ComicInfo>").reading(), Some("webtoon"));
     }

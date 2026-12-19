@@ -16,7 +16,7 @@ use std::sync::Mutex;
 pub const FOLDER: &str = "db";
 /// The database's name in it.
 pub const FILE: &str = "comics.db";
-/// The most annotations one person may have in one comic (0.9's own limit).
+/// The most annotations one person may have in one comic (more is a runaway client, and keeps the table small).
 pub const MAX_ANNOTATIONS: i64 = 20_000;
 /// The most an annotation's `data` (ink) may be, written out.
 pub const MAX_INK: usize = 256 << 10;

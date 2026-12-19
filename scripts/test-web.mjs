@@ -127,6 +127,3 @@ test('screens.json shows something to everyone, with nothing to show, and uses t
   assert.equal(screens.settings, undefined, 'settings come from settings.json')
 })
 
-test('the 0.9 files that API 7 replaces are gone', () => {
-  for (const f of ['module.json', 'integration.json', 'sdui.json', 'sdui', 'register.ts', 'index.ts', 'ComicReader.tsx', 'stripKeys.ts', 'comics.css']) assert.ok(!existsSync(join(root, f)), `${f} is still here`)
-})

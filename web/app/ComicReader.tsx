@@ -16,10 +16,11 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Field, IconBack, IconNext, IconPrev, IconSettings, Range, Sheet, useHost } from '@wittywilla/wittyink'
 import './comics.css'
 import { failureText, initialPrefs, type Failure, type Prefs } from './prefs'
+import { groupOf, guessRatio, keepsPicture, moveGroups, readAhead, spreads, type Aspects } from './layout'
 import { stripMove } from './stripKeys'
 
 // Comics and manga page by page: one page, a two-page spread or a vertical
@@ -49,8 +50,32 @@ function usePageUrl(host: ComicHost, n: number, tries: number, eager = true): st
   return url
 }
 
-/** One page of the strip: it asks for its address when it is near the screen, and says so when it can't be shown. */
-function Slot({ host, n, tries, near, alt, onBroken }: { host: ComicHost; n: number; tries: number; near: boolean; alt: string; onBroken: (n: number) => void }) {
+/** What the reader has learned of the pages' shapes (width over height), and a way to learn it before a page is shown. */
+function useAspects(host: ComicHost) {
+  const map = useRef(new Map<number, number>())
+  const [version, setVersion] = useState(0)
+  const note = useCallback((n: number, img: HTMLImageElement) => {
+    if (!img.naturalWidth || !img.naturalHeight) return
+    const a = img.naturalWidth / img.naturalHeight
+    if (map.current.get(n) !== a) { map.current.set(n, a); setVersion((v) => v + 1) }
+  }, [])
+  /** Fetches and decodes a page so it is ready when turned to, and notes its shape. Failures are shown when the page is wanted. */
+  const measure = useCallback(async (n: number) => {
+    if (map.current.has(n)) return
+    try {
+      const im = new Image()
+      im.src = await host.comic.pageUrl(n)
+      await im.decode()
+      note(n, im)
+    } catch { /* the page says so itself when it is shown */ }
+  }, [host, note])
+  return { map: map.current as Aspects, version, note, measure }
+}
+
+type SlotProps = { host: ComicHost; n: number; tries: number; near: boolean; far: boolean; ratio: number; alt: string; onBroken: (n: number) => void; onShape: (n: number, img: HTMLImageElement) => void }
+
+/** One page of the strip. It holds its place by its shape (so the pages below don't jump), asks for its picture when it is near the screen, and lets go of it when it is far. */
+const Slot = memo(function Slot({ host, n, tries, near, far, ratio, alt, onBroken, onShape }: SlotProps) {
   const box = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(near)
   useEffect(() => {
@@ -60,20 +85,53 @@ function Slot({ host, n, tries, near, alt, onBroken }: { host: ComicHost; n: num
     o.observe(el)
     return () => o.disconnect()
   }, [seen])
-  const url = usePageUrl(host, n, tries, seen)
+  const url = usePageUrl(host, n, tries, seen && !far)
   useEffect(() => { if (url === '') onBroken(n) }, [url, n, onBroken])
   return (
-    <div ref={box} className="comic-slot">
-      {url ? <img src={url} alt={alt} onLoad={(e) => e.currentTarget.parentElement?.classList.add('ready')} onError={() => onBroken(n)} /> : null}
+    <div ref={box} className={'comic-slot' + (url ? ' has' : '')} style={{ aspectRatio: String(ratio) }}>
+      {url ? <img src={url} alt={alt} decoding="async" onLoad={(e) => { e.currentTarget.parentElement?.classList.add('ready'); onShape(n, e.currentTarget) }} onError={() => onBroken(n)} /> : null}
+    </div>
+  )
+})
+
+/** The pages around the one shown, as small pictures to go to. */
+function Filmstrip({ host, page, pages, rtl, tries, onPick }: { host: ComicHost; page: number; pages: number; rtl: boolean; tries: number; onPick: (n: number) => void }) {
+  const items: number[] = []
+  for (let n = Math.max(0, page - 10); n <= Math.min(pages - 1, page + 10); n++) items.push(n)
+  if (rtl) items.reverse()
+  const here = useRef<HTMLButtonElement>(null)
+  useEffect(() => { here.current?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: smooth() }) }, [page])
+  return (
+    <div className="comic-thumbs" role="group" aria-label="Pages" onKeyDown={moveFocus}>
+      {items.map((n) => <Thumb key={n} host={host} n={n} tries={tries} on={n === page} onPick={onPick} innerRef={n === page ? here : undefined} />)}
     </div>
   )
 }
 
+function Thumb({ host, n, tries, on, onPick, innerRef }: { host: ComicHost; n: number; tries: number; on: boolean; onPick: (n: number) => void; innerRef?: React.Ref<HTMLButtonElement> }) {
+  const url = usePageUrl(host, n, tries)
+  return (
+    <button ref={innerRef} type="button" className={'thumb' + (on ? ' on' : '')} aria-label={`Go to page ${n + 1}`} aria-current={on ? 'page' : undefined} onClick={() => onPick(n)}>
+      {url ? <img src={url} alt="" loading="lazy" decoding="async" draggable={false} /> : null}
+      <span>{n + 1}</span>
+    </button>
+  )
+}
+
+/** Left and right move between the buttons of a bar, as a remote's arrows do. */
+function moveFocus(e: React.KeyboardEvent<HTMLElement>) {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !(e.target instanceof HTMLButtonElement)) return
+  const all = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
+  const i = all.indexOf(e.target)
+  const to = all[i + (e.key === 'ArrowRight' ? 1 : -1)]
+  if (to) { e.preventDefault(); e.stopPropagation(); to.focus() }
+}
+
 /** One page of a single page or spread. */
-function Sheetpage({ host, n, tries, alt, onBroken }: { host: ComicHost; n: number; tries: number; alt: string; onBroken: (n: number) => void }) {
+function Sheetpage({ host, n, tries, alt, onBroken, onShape }: { host: ComicHost; n: number; tries: number; alt: string; onBroken: (n: number) => void; onShape: (n: number, img: HTMLImageElement) => void }) {
   const url = usePageUrl(host, n, tries)
   useEffect(() => { if (url === '') onBroken(n) }, [url, n, onBroken])
-  return url ? <img src={url} alt={alt} draggable={false} onLoad={(e) => e.currentTarget.classList.add('ready')} onError={(e) => { e.currentTarget.classList.add('ready'); onBroken(n) }} /> : null
+  return url ? <img src={url} alt={alt} draggable={false} onLoad={(e) => { e.currentTarget.classList.add('ready'); onShape(n, e.currentTarget) }} onError={(e) => { e.currentTarget.classList.add('ready'); onBroken(n) }} /> : null
 }
 
 export default function ComicReader() {
@@ -87,11 +145,27 @@ export default function ComicReader() {
   const barTimer = useRef<any>(null)
   const poke = useCallback(() => { setBar(true); clearTimeout(barTimer.current); barTimer.current = setTimeout(() => setBar(false), 3000) }, [])
   useEffect(() => { poke(); return () => clearTimeout(barTimer.current) }, [poke])
-  // Spreads: the cover alone, then 1-2, 3-4... A page reached any other way (the slider, End, a
-  // place kept from single pages) opens the spread it belongs to, so every spread stays paired.
-  const first = p.mode === 'double' && page > 0 && page % 2 === 0 ? page - 1 : page
-  const step = p.mode === 'double' && first > 0 ? 2 : 1
-    // A page that can't be shown goes to the host's log, once per page.
+  // Spreads: the cover alone, a page wider than tall alone, the others in twos. A page reached any other way (the
+  // slider, End, a place kept from single pages) opens the spread it belongs to.
+  const aspects = useAspects(host)
+  const groups = useMemo(() => (p.mode === 'double' ? spreads(pages, aspects.map) : Array.from({ length: pages }, (_, n) => [n])), [p.mode, pages, aspects.version]) // eslint-disable-line react-hooks/exhaustive-deps
+  const groupsNow = useRef(groups)
+  groupsNow.current = groups
+  const shownNow = groups[groupOf(groups, page)] ?? [page]
+  const first = shownNow[0]
+  // Before a spread is shown the shape of both its pages is known, so a wide page never starts as half of a pair.
+  const [settled, setSettled] = useState(-1)
+  useEffect(() => {
+    if (p.mode !== 'double') return
+    let live = true
+    const gate = Promise.race([Promise.all([aspects.measure(page), aspects.measure(page + 1)]), new Promise((r) => setTimeout(r, 1500))])
+    void gate.then(() => live && setSettled(page))
+    return () => { live = false }
+  }, [page, p.mode, aspects.measure]) // eslint-disable-line react-hooks/exhaustive-deps
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => { root.current?.focus({ preventScroll: true }) }, [])
+  const [thumbs, setThumbs] = useState(false)
+  // A page that can't be shown goes to the host's log, once per page.
   const reported = useRef(new Set<number>())
   const [failed, setFailed] = useState<ReadonlySet<number>>(new Set())
   const [tries, setTries] = useState(0)
@@ -108,18 +182,32 @@ export default function ComicReader() {
     </div>
   )
   const setPrefs = (v: Partial<Prefs>) => { const n = { ...p, ...v }; setP(n); void host.choices?.save(host.key, n) }
-  const go = useCallback((d: number) => setPage((x) => Math.max(0, Math.min(pages - 1, (d !== 1 && d !== -1 && x > 0 && x % 2 === 0 ? x - 1 : x) + d))), [pages])
+  const go = useCallback((d: number) => setPage((x) => moveGroups(groupsNow.current, x, d)), [])
   const saved = useRef(-1)
   const save = (n: number) => { if (n !== saved.current) { saved.current = n; host.saveProgress(n, pages) } }
-  useEffect(() => { if (p.mode !== 'strip') save(page) }, [page, p.mode]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Read ahead: the next three pages are asked for, and drawn into an image nobody sees, so they are in the cache when turned to.
-  useEffect(() => { for (let i = 1; i <= 3; i++) if (page + i < pages) host.comic.pageUrl(page + i).then((u) => { new Image().src = u }, () => {}) }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p.mode !== 'strip') save(first) }, [first, p.mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Read ahead: the next pages and the one before are fetched and decoded one after the other, so they are ready when
+  // turned to (and their shapes are known for the spreads).
+  useEffect(() => {
+    if (p.mode === 'strip') return
+    let live = true
+    void (async () => { for (const n of readAhead(groupsNow.current, page)) { if (!live) return; await aspects.measure(n) } })()
+    return () => { live = false }
+  }, [page, p.mode, aspects.measure]) // eslint-disable-line react-hooks/exhaustive-deps
   // Keys: arrows follow the reading direction; space and PageDown go on.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      const inControl = !!t?.closest?.('.reader-bar, .reader-foot, .comic-thumbs, [role="dialog"], input, select, textarea')
       const fwd = p.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = p.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
       if (['Escape', 'GoBack', 'BrowserBack', 'Back', 'XF86Back'].includes(e.key)) { e.preventDefault(); if (settings) setSettings(false); else close() }
       else if (settings) return
+      else if (inControl) {
+        // In the bars the arrows move between the buttons; down goes back to the page.
+        if (e.key === 'ArrowDown' && !(t instanceof HTMLInputElement) && !t?.closest('.comic-thumbs')) { e.preventDefault(); (p.mode === 'strip' ? strip.current : root.current)?.focus({ preventScroll: true }) }
+        return
+      }
+      else if (e.key === 'ArrowUp' && p.mode !== 'strip') { e.preventDefault(); setBar(true); document.querySelector<HTMLElement>('.reader-bar button')?.focus() }
       else if (p.mode === 'strip') {
         const by = stripMove(e.key, window.innerHeight), el = strip.current
         if (by === null || !el) return
@@ -133,19 +221,19 @@ export default function ComicReader() {
         aim.current = { top, at: Date.now() }
         el.scrollTo({ top, behavior: smooth() })
       }
-      else if (e.key === fwd || e.key === ' ' || e.key === 'PageDown' || e.key === 'ChannelDown') { e.preventDefault(); go(step) }
-      else if (e.key === back || e.key === 'PageUp' || e.key === 'ChannelUp') { e.preventDefault(); go(-step) }
+      else if (e.key === fwd || e.key === ' ' || e.key === 'PageDown' || e.key === 'ChannelDown') { e.preventDefault(); go(1) }
+      else if (e.key === back || e.key === 'PageUp' || e.key === 'ChannelUp') { e.preventDefault(); go(-1) }
       else if (e.key === 'Home') setPage(0)
-      else if (e.key === 'End') setPage(pages - 1)
+      else if (e.key === 'End') setPage(groupsNow.current[groupsNow.current.length - 1]?.[0] ?? 0)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [p, step, go, close, pages, settings])
+  }, [p, go, close, pages, settings])
   // Tap zones: the outer thirds turn the page, the middle shows the bar.
   const tap = (e: React.MouseEvent) => {
     const x = e.clientX / window.innerWidth
     if (x > 0.33 && x < 0.67) { setBar((b) => !b); return }
-    go((x >= 0.67 !== (p.dir === 'rtl') ? 1 : -1) * step)
+    go(x >= 0.67 !== (p.dir === 'rtl') ? 1 : -1)
   }
   // Swipes on touch screens.
   const touch = useRef<number | null>(null)
@@ -178,14 +266,17 @@ export default function ComicReader() {
       </div>
     )
   }
-  const shown = p.mode === 'double' && first > 0 ? [first, first + 1].filter((n) => n < pages) : [page]
+  const shown = [...shownNow]
   if (p.dir === 'rtl') shown.reverse()
+  const guess = guessRatio(aspects.map)
+  const waiting = p.mode === 'double' && settled !== page
   return (
-    <div className={'reader comic fit-' + p.fit} onMouseMove={poke}>
+    <div className={'reader comic fit-' + p.fit} ref={root} tabIndex={-1} onMouseMove={poke}>
+      <div className="sr-only" role="status" aria-live="polite">{p.mode === 'strip' ? '' : `Page ${first + 1} of ${pages}`}</div>
       {p.mode === 'strip' ? (
         <div className="comic-strip" ref={strip} tabIndex={0} aria-label={`${host.book.title}, ${pages} pages`} onScroll={onStripScroll} onClick={() => setBar((b) => !b)}>
           {Array.from({ length: pages }, (_, n) => (failed.has(n) ? missing(n)
-            : <Slot key={`${n}-${tries}`} host={host} n={n} tries={tries} near={Math.abs(n - page) < 3} alt={`Page ${n + 1}`} onBroken={broken} />))}
+            : <Slot key={`${n}-${tries}`} host={host} n={n} tries={tries} near={Math.abs(n - page) < 3} far={!keepsPicture(n, page)} ratio={aspects.map.get(n) ?? guess} alt={`Page ${n + 1}`} onBroken={broken} onShape={aspects.note} />))}
         </div>
       ) : (
         <div className="comic-stage" onClick={tap} onTouchStart={(e) => { touch.current = e.touches[0].clientX }}
@@ -193,23 +284,29 @@ export default function ComicReader() {
             if (touch.current === null) return
             const dx = e.changedTouches[0].clientX - touch.current
             touch.current = null
-            if (Math.abs(dx) > 50) go((dx < 0 !== (p.dir === 'rtl') ? 1 : -1) * step)
+            if (Math.abs(dx) > 50) go(dx < 0 !== (p.dir === 'rtl') ? 1 : -1)
           }}>
-          {shown.map((n) => (failed.has(n) ? missing(n)
-            : <Sheetpage key={`${n}-${tries}`} host={host} n={n} tries={tries} alt={`Page ${n + 1} of ${pages}`} onBroken={broken} />))}
+          {!waiting && shown.map((n) => (failed.has(n) ? missing(n)
+            : <Sheetpage key={`${n}-${tries}`} host={host} n={n} tries={tries} alt={`Page ${n + 1} of ${pages}`} onBroken={broken} onShape={aspects.note} />))}
         </div>
       )}
-      <div className={'reader-bar' + (bar || settings ? '' : ' hidden')} onClick={(e) => e.stopPropagation()}>
+      <div className={'reader-bar' + (bar || settings ? '' : ' hidden')} onClick={(e) => e.stopPropagation()} onKeyDown={moveFocus}>
         <button className="ibtn" onClick={close} aria-label="Close the book" title={onTv() ? 'Close' : 'Close (Esc)'}><IconBack /></button>
-        <div className="rd-titles"><b>{host.book.title}</b><span>{p.mode === 'strip' ? `${pages} pages` : `Page ${page + 1} of ${pages}`}</span></div>
+        <div className="rd-titles"><b>{host.book.title}</b><span>{p.mode === 'strip' ? `${pages} pages` : `Page ${first + 1} of ${pages}`}</span></div>
         <button className={'ibtn' + (settings ? ' on' : '')} onClick={() => setSettings(!settings)} aria-label="Reading settings" title="Reading settings"><IconSettings /></button>
       </div>
       {p.mode !== 'strip' && (
-        <div className={'reader-foot' + (bar || settings ? '' : ' hidden')} onClick={(e) => e.stopPropagation()}>
-          <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? step : -step)} aria-label={p.dir === 'rtl' ? 'Next page' : 'Previous page'}><IconPrev /></button>
-          <Range min={0} max={Math.max(0, pages - 1)} value={page} label="Page" valueText={`Page ${page + 1} of ${pages}`} dir={p.dir} onChange={setPage} />
-          <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? -step : step)} aria-label={p.dir === 'rtl' ? 'Previous page' : 'Next page'}><IconNext /></button>
-          <div className="rd-foot-info"><b>{shown.length > 1 ? `${Math.min(...shown) + 1}–${Math.max(...shown) + 1}` : page + 1}</b><span>of {pages}</span></div>
+        <div className={'reader-foot' + (bar || settings ? '' : ' hidden')} onClick={(e) => e.stopPropagation()} onKeyDown={moveFocus}>
+          <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? 1 : -1)} aria-label={p.dir === 'rtl' ? 'Next page' : 'Previous page'}><IconPrev /></button>
+          <Range min={0} max={Math.max(0, pages - 1)} value={first} label="Page" valueText={`Page ${first + 1} of ${pages}`} dir={p.dir} onChange={setPage} />
+          <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? -1 : 1)} aria-label={p.dir === 'rtl' ? 'Previous page' : 'Next page'}><IconNext /></button>
+          <button type="button" className={'btn sm' + (thumbs ? ' on' : '')} aria-pressed={thumbs} onClick={() => setThumbs((t) => !t)}>Pages</button>
+          <div className="rd-foot-info"><b>{shown.length > 1 ? `${Math.min(...shown) + 1}–${Math.max(...shown) + 1}` : first + 1}</b><span>of {pages}</span></div>
+        </div>
+      )}
+      {p.mode !== 'strip' && thumbs && (bar || settings) && (
+        <div className="comic-thumbs-bar" onClick={(e) => e.stopPropagation()}>
+          <Filmstrip host={host} page={first} pages={pages} rtl={p.dir === 'rtl'} tries={tries} onPick={(n) => { setPage(n); root.current?.focus({ preventScroll: true }) }} />
         </div>
       )}
       {settings && (

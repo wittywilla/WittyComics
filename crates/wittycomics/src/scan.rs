@@ -36,7 +36,7 @@ pub fn identify(r: &Identify) -> Identified {
     Identified { claim: true, kind: Some(BOOK_KIND.into()), ..Identified::default() }
 }
 
-/// Whether a folder of the path is called manga, as the server's Go took for right to left.
+/// Whether a folder of the path is called manga, as a hint that it reads right to left.
 fn in_manga_folder(path: &str) -> bool {
     let mut parts: Vec<&str> = path.split(['/', '\\']).collect();
     parts.pop(); // the file's own name

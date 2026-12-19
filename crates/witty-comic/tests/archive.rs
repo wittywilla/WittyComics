@@ -2,7 +2,7 @@
 // Copyright (C) 2026 WittyWilla and contributors
 #![allow(missing_docs)]
 
-//! Port of the Go archive tests (archive_test.go and fuzz_test.go) that run in this process.
+//! Archive tests that run in this process.
 //! The ones that need the child process are in child.rs.
 
 mod common;
@@ -43,9 +43,8 @@ fn lists_every_format() {
 }
 
 /// A small file must cost little to read, however it was compressed: this runs on servers with
-/// very little memory. (Go measured what the program allocated; here the decoders are made with
-/// the memory limits in lib.rs and the child has its own, so this checks that small files of
-/// every kind read back whole.)
+/// very little memory: the decoders are made with the memory limits in lib.rs and the child has its
+/// own, so this checks that small files of every kind read back whole.
 #[test]
 fn small_files_take_little_memory() {
     let d = tmp();
@@ -229,7 +228,7 @@ fn base_name() {
 
 // ------------------------------------------------------------------------- the fuzz tests
 
-/// Go's fuzzers, as loops over seeds and what a small generator makes of them: a name is only
+/// Fuzzing, as loops over seeds and what a small generator makes of them: a name is only
 /// ever a plain relative path, and no bytes make a lister crash.
 struct Rng(u64);
 

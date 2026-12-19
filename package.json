@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "pretest": "npm run build",
-    "test": "node --experimental-strip-types --test scripts/test-web.mjs web/app/stripKeys.test.mjs web/app/prefs.test.mjs web/app/reader-kit.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/test-web.mjs web/app/stripKeys.test.mjs web/app/prefs.test.mjs web/app/reader-kit.test.mjs web/app/layout.test.mjs",
     "browser": "node scripts/browser.mjs"
   },
   "repository": "github:wittywilla/WittyComics",

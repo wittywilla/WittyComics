@@ -2,7 +2,7 @@
 // Copyright (C) 2026 WittyWilla and contributors
 #![allow(missing_docs)]
 
-//! Port of library/comics_limits_test.go: DjVu is drawn by a program of its own, a few pages at a
+//! DjVu is drawn by a program of its own, a few pages at a
 //! time. The programs here are scripts that stand in for DjVuLibre, so they need a shell; the
 //! tests that need the real tools skip with a message when `ddjvu` isn't on `PATH`.
 
