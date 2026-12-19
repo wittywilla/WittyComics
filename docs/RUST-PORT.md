@@ -45,6 +45,10 @@ The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commi
 - A comic that can't be opened (DjVu without its tools, a damaged file) still gives a host, with `failure`, so the reader says why.
 - The `reader.ink` feature (`features.use`, optional): `getReaderSettings` merges WittyInk's study-tool choices in with `witty_ink::fetch`, `putReaderSettings` keeps the reader's own and sends the study tools' on with `witty_ink::store` (a value WittyInk refuses is the person's 400). Without WittyInk they are dropped. Crate `witty-ink`, rev `8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e`. Tests: `routes.rs` `reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink`.
 
+## The reader, made better than before
+
+`web/app/layout.ts` (tested in `layout.test.mjs`) decides which pages are shown together: the cover alone, a page wider than tall (1.15) alone, the others in twos; the shape of both pages of a spread is known before it is shown (the gate waits at most 1.5 s). The next three pages and the one before are fetched and decoded one after the other (`Image.decode`), which also teaches the layout their shapes. The strip holds each page's place with its own shape (else the middle of those seen), paints only what is near (`content-visibility`), and keeps a picture only within 12 pages of the one in view. A page strip of small pictures (21 around the page, in reading direction) is toggled by a button in the footer. Up goes to the bar, left and right move between buttons, down returns to the page; focus rings follow the shared accent colour, wider in TV mode; the page number is announced (`role=status`). Colours, spacing and radii are the shared view tokens, so the reader looks the same on every platform. `scripts/browser.mjs` drives all of it.
+
 ## Tests
 
 | What | Where |

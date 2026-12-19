@@ -12,6 +12,7 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 - **The scan** claims comic files, reads ComicInfo.xml (series, number, volume, year, writer, summary, age rating, manga) and sets a comic's poster from its first page or the page ComicInfo.xml calls the cover.
 - **What each person keeps** (annotations and the choices made for each comic) is in the module's own database, per person; an account that is deleted takes it along.
 - **JPEG XL and TIFF pages are read** (pure Rust, converted to JPEG for the view) and **posters are small pictures** fitted to 600 by 900. HEIC pages are listed but not read yet (see docs/RUST-PORT.md).
+- **A better reader.** Spreads spot wide pages (a page wider than tall stands alone, the pairs move around it); the next pages and the one before are fetched and decoded ahead; the Scroll layout holds each page's place by its shape (no jumps) and lets go of far pages' pictures (small memory on a long webtoon); a page strip of small pictures to go to; up, left, right and down move about the bars with a keyboard or a remote, with focus rings that follow the shared colours, and the page is announced to a screen reader.
 - **A DjVu book without DjVuLibre says what it needs** in the reader, and in the module's diagnostics.
 
 ### Changed and fixed
