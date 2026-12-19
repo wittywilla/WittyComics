@@ -1629,6 +1629,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "witty-ink"
+version = "0.6.0-alpha"
+source = "git+https://github.com/wittywilla/WittyInk?rev=8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e#8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e"
+dependencies = [
+ "serde_json",
+ "witty",
+]
+
+[[package]]
 name = "wittycomics"
 version = "0.10.0-alpha"
 dependencies = [
@@ -1644,6 +1653,7 @@ dependencies = [
  "tracing",
  "witty",
  "witty-comic",
+ "witty-ink",
  "zip",
 ]
 
