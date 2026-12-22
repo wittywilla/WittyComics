@@ -1,0 +1,65 @@
+{
+  "sdui": 9,
+  "module": "wittycomics",
+  "theme": {
+    "label": "Comics"
+  },
+  "pages": [
+    {
+      "id": "wittycomics-admin",
+      "kind": "custom",
+      "title": "Comics and manga",
+      "icon": "comic",
+      "description": "For administrators: what the comic reader opens and how, and whether DjVu books can be opened. Everyone else sees what it is and a way to their books.",
+      "scope": "wittycomics",
+      "sections": [
+        {
+          "id": "about",
+          "component": "Text",
+          "props": {
+            "role": "body",
+            "text": "Comics are CBZ, CBR, CB7 and CBT files in a books library, and the reader opens them page by page, as a spread or as a strip. DjVu books are listed and can be downloaded; they open in the reader only when the server has DjVuLibre, whose ddjvu and djvused programs draw their pages."
+          }
+        },
+        {
+          "id": "djvu",
+          "component": "Text",
+          "props": {
+            "role": "caption",
+            "text": "Is DjVuLibre there? Open the server's diagnostics and look for \"DjVu tools (DjVuLibre)\": it says whether DjVu books can be opened, and what to install when they can't."
+          },
+          "when": {
+            "admin": true
+          }
+        },
+        {
+          "id": "open",
+          "component": "Button",
+          "props": {
+            "label": "Open the reader's settings",
+            "icon": "settings",
+            "variant": "secondary",
+            "to": "/settings"
+          }
+        }
+      ]
+    }
+  ],
+  "navigation": [
+    {
+      "id": "wittycomics-admin",
+      "label": "Comics and manga",
+      "icon": "comic",
+      "type": "page",
+      "page": "wittycomics-admin",
+      "when": {
+        "admin": true,
+        "hasLibrary": "books"
+      },
+      "placement": {
+        "phone": "more",
+        "tv": "hidden"
+      }
+    }
+  ]
+}
