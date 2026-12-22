@@ -39,11 +39,11 @@ WittyComics was a TypeScript web bundle (module API 6) and the server's Go code 
 
 ## The reader kit and WittyInk
 
-The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commit `ccb9a104a8ead7f6a0a63926f856bed9a1c57824`, no tag yet) and builds its host with `adaptHost(witty, await readerHost(witty))`. `web/witty-reader.js` is the SDK's `sdk/ts/reader.js` cut down to a comic and made to read every format the module claims (not only `cbz`); the kit supplies annotations, settings and the rest from this module's routes, by the operation ids it names (`listAnnotations`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `getReaderSettings`, `putReaderSettings`; there is no `define`, a comic has no dictionary, so `getReaderSettings` never says `define: true`). Bodies are the kit's: the annotation itself, the fields to change, `{ values }`.
+The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commit `2277d81348c891a4e83db88604fc78ada1eb03a6`, no tag yet) and builds its host with `adaptHost(witty, await readerHost(witty))`. `web/witty-reader.js` is the SDK's `sdk/ts/reader.js` cut down to a comic and made to read every format the module claims (not only `cbz`); the kit supplies annotations, settings and the rest from this module's routes, by the operation ids it names (`listAnnotations`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `getReaderSettings`, `putReaderSettings`; there is no `define`, a comic has no dictionary, so `getReaderSettings` never says `define: true`). Bodies are the kit's: the annotation itself, the fields to change, `{ values }`.
 
 - `personSettings` (new) is the person's `settings.json` values (layout, direction, fit) for a comic never opened; `choicesOf` keeps what a person chose for each comic as `books` inside the reader settings (at most 150 comics, the least recently saved go first, always within 16 KB).
 - A comic that can't be opened (DjVu without its tools, a damaged file) still gives a host, with `failure`, so the reader says why.
-- The `reader.ink` feature (`features.use`, optional): `getReaderSettings` merges WittyInk's study-tool choices in with `witty_ink::fetch`, `putReaderSettings` keeps the reader's own and sends the study tools' on with `witty_ink::store` (a value WittyInk refuses is the person's 400). Without WittyInk they are dropped. Crate `witty-ink`, rev `ccb9a104a8ead7f6a0a63926f856bed9a1c57824`. Tests: `routes.rs` `reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink`.
+- The `reader.ink` feature (`features.use`, optional): `getReaderSettings` merges WittyInk's study-tool choices in with `witty_ink::fetch`, `putReaderSettings` keeps the reader's own and sends the study tools' on with `witty_ink::store` (a value WittyInk refuses is the person's 400). Without WittyInk they are dropped. Crate `witty-ink`, rev `2277d81348c891a4e83db88604fc78ada1eb03a6`. Tests: `routes.rs` `reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink`.
 
 ## The reader, made better than before
 
@@ -70,7 +70,7 @@ The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commi
 
 ## The SDK at `86125d3`
 
-`crates/wittycomics/Cargo.toml` pins `witty` by `rev = "86125d3c35e99d0511fd0cd207973772d66d908d"`.
+`crates/wittycomics/Cargo.toml` pins `witty` by `rev = "1a48f7a96185fcec5dd194e1b4852981763abf12"`.
 
 `witty test` in CI (Linux): every check passes; 4.2 MB idle, 6.7 MB at most while it was tested, 0.00% of a core idle
 
