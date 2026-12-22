@@ -2,7 +2,7 @@
 
 A reader for comics, manga and webtoons. You need it to read comics in WittyMediaServer.
 
-It's a module of [WittyMediaServer](https://github.com/wittywilla/WittyMediaServer) ([wittymediaserver.com](https://wittymediaserver.com)), on module API 6, built on [WittyInk](https://github.com/wittywilla/WittyInk). The same reader also runs in the [WittyReader](https://github.com/wittywilla/WittyReader) app.
+It's a module of [WittyMediaServer](https://github.com/wittywilla/WittyMediaServer) ([wittymediaserver.com](https://wittymediaserver.com)), on module API 7: a Rust module process, and a reader view built on [WittyInk](https://github.com/wittywilla/WittyInk). The same reader also runs in the [WittyReader](https://github.com/wittywilla/WittyReader) app.
 
 <!-- pictures -->
 
@@ -27,19 +27,17 @@ It's a module of [WittyMediaServer](https://github.com/wittywilla/WittyMediaServ
 
 The settings are in one **Reading** panel behind the gear button.
 
-The Reader page, and how the server opens comic archives, stay with the server. No comics come with it.
+It reads CBZ, CBR, CB7 and CBT comics, and DjVu books when the server has DjVuLibre. It also reads what a comic says about itself (ComicInfo.xml) for the library, and sets the comic's poster. No comics come with it.
 
 How to use it is in **Help** inside WittyMediaServer: see Books, PDFs and comics.
 
 ## How to get it
 
-An admin adds it from the module store inside WittyMediaServer: **Settings → Module store**, then **Browse**, then **Install** on WittyComics. The range this version fits is in `module.json`: WittyMediaServer 0.9.0-alpha through 0.9.x, module API 6. The server takes modules made for its own series only, so servers 0.8.x keep the 0.4.x line. How modules work on the server is in its [docs/MODULES.md](https://github.com/wittywilla/WittyMediaServer/blob/v0.9.0-alpha/docs/MODULES.md).
-
-Adding it brings WittyInk, which it's built on.
+An admin adds it from the module store inside WittyMediaServer: **Settings, Module store**, then **Browse**, then **Install** on WittyComics. This version needs WittyMediaServer 0.10.0-alpha (module API 7); `witty.json` says the range.
 
 ## What it needs
 
-[WittyInk](https://github.com/wittywilla/WittyInk), and React 18 or newer, which the app provides.
+For DjVu books, the server needs DjVuLibre (its `ddjvu` and `djvused` programs). Without it, DjVu books are listed and can be downloaded, but don't open in the reader; the module's diagnostics say so. Everything else is in the module.
 
 ## Platforms
 
@@ -47,39 +45,24 @@ It's one browser bundle for every system the server runs on, and it runs on whic
 
 ## Building and testing
 
-You need Node.js 22, as CI uses, and Go for the manifest check. In a worktree, first run WittyMediaServer's `scripts/dev-modules.mjs` (or the copy its `--root` option keeps in the folder above the repositories). It writes only links that git ignores, so the checkout builds against the repositories beside it.
+Rust 1.96 and Node.js 22, as CI uses. The SDK's `witty` program checks and tests the module.
 
 ```bash
-npm install
+cargo test --workspace
+npm install && npm run build && npm test
+witty check --strict
+witty test
 ```
 
-```bash
-npm run build:bundle
-```
-
-That makes one script and one stylesheet, as a server installs them, with WittyModule's builder (`kit/web/build-bundle.mjs` in a WittyModule checkout beside this one, or wherever `WITTYMODULE` names). To check the manifest:
-
-```bash
-go run github.com/wittywilla/wittymodule/cmd/wittymodule check .
-```
-
-`npm test` checks `sdui.json`, and that `register` hands over a reader for exactly the formats `integration.json` claims. CI checks the manifest and builds the bundle.
-
-To use it in another app, give it a `ReaderHost` whose `comic` field lists the pages, and set `reading` to `rtl` or `webtoon` to choose the first layout: see [Embedding](wiki/Embedding.md) and the rest of [wiki/](wiki/Home.md).
+`crates/witty-comic` takes comics apart (ZIP in place, RAR, 7-Zip and TAR in a child process, DjVu through DjVuLibre); `crates/wittycomics` is the module (routes, scan, poster, what each person keeps). The reader is `web/app`, built by `scripts/build.mjs` into `web/dist/read`. `npm run browser` drives it in a headless Chrome against a made-up host. What became what is in [docs/RUST-PORT.md](docs/RUST-PORT.md).
 
 ## How the app finds it
 
-Module API 6: `integration.json` claims the `cbz` format with the readers hook (`web.readers`), and the bundle's `register(host)` hands over the reader for it. The web app opens a book with whichever module in use claims its format, after loading WittyInk, which every reader is built on. The app has no list of readers of its own.
+`witty.json` claims the formats `cbz`, `cbr`, `cb7`, `cbt` and `djvu` with the readers hook (`extends.readers`), and the scan's extensions and kinds with `extends.scan`. The app opens the `read` view for a comic of those formats.
 
 ## In every app: its server-driven UI
 
-It carries its own `sdui.json`: its theme scope, and **Settings, Comics** (each profile's own): the layout, direction and fit a comic opens with the first time. Its library and book pages come with WittyInk, which every reader shares.
-
-**Stays in the reader's own code:** the reading surface: pages, spreads and the vertical strip.
-
-The file is checked with `wittymodule check` and described in WittyMediaServer's [docs/SDUI-MODULES.md](https://github.com/wittywilla/WittyMediaServer/blob/v0.9.0-alpha/docs/SDUI-MODULES.md).
-
-**Working on a Mac?** Start with WittyMediaServer's [MAC-START-HERE.md](https://github.com/wittywilla/WittyMediaServer/blob/v0.9.0-alpha/MAC-START-HERE.md): what to install, what to clone, and every Mac task in order: this module's is item 7.1 (wittywilla/WittyMediaServer#571).
+`settings.json` has each person's Comics settings (the layout, direction and fit a comic opens with the first time), and `screens.json` has the page administrators see. The library and book pages come with WittyInk, which every reader shares.
 
 ## Licence
 
@@ -88,27 +71,12 @@ GNU Affero General Public License v3.0 (or later): see [LICENSE](LICENSE) and [N
 WittyComics is part of the WittyMediaServer project: [server repository](https://github.com/wittywilla/WittyMediaServer), [wittymediaserver.com](https://wittymediaserver.com).
 
 
-<!-- module-kit -->
-## Releasing
+<!-- witty -->
+## Releases
 
-A version tag builds the bundle for the browser, signs the checksum list, and publishes a release that servers can install.
-
-Versions move in small steps as work lands. `go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.6.0 bump .` raises it
-everywhere it is written (add `-part minor` for a bigger step). A bump isn't a release: nothing is
-tagged or published until you tag it. CI fails when code changed since the last tag and the version
-didn't, because tags never move.
-
-To release:
-
-1. Check that `version` in `module.json` is the one to publish, with the bump committed.
-2. Tag that commit and push the tag: `git tag vX.Y.Z`, then `git push origin vX.Y.Z`. A tag with a
-   suffix, such as `v1.2.0-beta`, is published as a prerelease.
-3. Watch the *Actions* tab. The signing step uses the `WMS_SIGNING_KEY` secret of the `release` environment, and nothing is published without it.
-
-To take a version back, run the *withdraw* workflow from the *Actions* tab. It adds the version to a signed list on the release tagged `withdrawals`, which servers read.
-
-Licensed under AGPL-3.0-or-later: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
-<!-- /module-kit -->
+A `v<version>` tag that matches `witty.json` builds the packages, signs them and publishes a release
+(`.github/workflows/release.yml`). The *withdraw* workflow on the *Actions* tab takes a version back.
+<!-- /witty -->
 
 ## Legal
 
