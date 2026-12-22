@@ -97,7 +97,7 @@ impl Book {
     /// name: who wrote it, its series and place in it, genres, language, description and length.
     pub fn fill<'a>(&mut self, field: impl Fn(&str) -> Option<&'a Value>) {
         // "Last, First" is one name.
-        self.authors = names(field("author"), false);
+        self.authors = names(field("writer"), false);
         self.series = text(field("series"));
         self.number = text(field("number"));
         self.volume = text(field("volume"));

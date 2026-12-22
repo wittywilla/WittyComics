@@ -110,8 +110,10 @@ pub async fn do_page(comics: &Comics, host: &Arc<dyn Hosting>, item: &str, n: &s
 }
 
 /// GET /reader/{item}/annotations: `{annotations}`.
-pub fn do_annotations(state: &State, who: &Who, item: &str) -> Done {
-    Ok((200, json!({"annotations": state.db()?.annotations(&who.id, item_id(item)?)?})))
+pub async fn do_annotations(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str) -> Done {
+    let item = item_id(item)?;
+    host.files(item).await?;
+    Ok((200, json!({"annotations": state.db()?.annotations(&who.id, item)?})))
 }
 
 fn body<T: serde::de::DeserializeOwned>(b: &[u8]) -> Result<T, Fail> {
@@ -129,17 +131,21 @@ pub async fn do_add_annotation(state: &State, host: &Arc<dyn Hosting>, who: &Who
 }
 
 /// PUT /reader/{item}/annotations/{id} (the fields to change)
-pub fn do_update_annotation(state: &State, who: &Who, item: &str, id: &str, b: &[u8]) -> Done {
+pub async fn do_update_annotation(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str, id: &str, b: &[u8]) -> Done {
     limit(b, MAX_ANNOTATION_BODY)?;
     let p: AnnotationPatch = body(b)?;
     p.check()?;
-    state.db()?.update_annotation(&who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?, &p)?;
+    let item = item_id(item)?;
+    host.files(item).await?;
+    state.db()?.update_annotation(&who.id, item, id.parse().map_err(|_| Fail::not_found())?, &p)?;
     Ok((200, json!({})))
 }
 
 /// DELETE /reader/{item}/annotations/{id}
-pub fn do_remove_annotation(state: &State, who: &Who, item: &str, id: &str) -> Done {
-    state.db()?.delete_annotation(&who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?)?;
+pub async fn do_remove_annotation(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str, id: &str) -> Done {
+    let item = item_id(item)?;
+    host.files(item).await?;
+    state.db()?.delete_annotation(&who.id, item, id.parse().map_err(|_| Fail::not_found())?)?;
     Ok((200, json!({})))
 }
 
@@ -234,7 +240,7 @@ async fn reader_search(Path(_item): Path<String>) -> Result<Response, Fail> {
 }
 
 async fn list_annotations(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>) -> Result<Response, Fail> {
-    done(do_annotations(&app.state, &who(&cx)?, &item))
+    done(do_annotations(&app.state, &ClientHost::person(&cx), &who(&cx)?, &item).await)
 }
 
 async fn add_annotation(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>, b: Bytes) -> Result<Response, Fail> {
@@ -247,11 +253,11 @@ async fn update_annotation(
     Path((item, id)): Path<(String, String)>,
     b: Bytes,
 ) -> Result<Response, Fail> {
-    done(do_update_annotation(&app.state, &who(&cx)?, &item, &id, &b))
+    done(do_update_annotation(&app.state, &ClientHost::person(&cx), &who(&cx)?, &item, &id, &b).await)
 }
 
 async fn remove_annotation(witty::web::State(app): AppState, cx: Cx, Path((item, id)): Path<(String, String)>) -> Result<Response, Fail> {
-    done(do_remove_annotation(&app.state, &who(&cx)?, &item, &id))
+    done(do_remove_annotation(&app.state, &ClientHost::person(&cx), &who(&cx)?, &item, &id).await)
 }
 
 async fn export_notes(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>) -> Result<Response, Fail> {

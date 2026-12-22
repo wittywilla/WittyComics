@@ -99,7 +99,7 @@ pub const LIST_TIMEOUT: Duration = Duration::from_secs(60);
 /// How long listing a whole archive may take: a whole `.tar.gz`, on the slowest hardware.
 pub const FULL_LIST_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// The most memory a child may use, in MiB: enough for a 7z made with the largest settings.
-pub const WORKER_MEMORY_MB: u64 = 4096;
+pub const WORKER_MEMORY_MB: u64 = 512;
 /// How much of a compressed TAR a scan reads through before giving a partial answer.
 pub const SCAN_BUDGET: u64 = 64 << 20;
 /// How many DjVu pages are drawn or counted at once, for everyone who can open the

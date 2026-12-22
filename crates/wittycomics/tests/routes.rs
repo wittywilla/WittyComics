@@ -104,7 +104,7 @@ async fn a_comic_the_person_may_not_see_is_not_found_and_leaks_nothing() {
     let st = state();
     let body = br#"{"kind":"bookmark","chapter":1}"#;
     assert_eq!(routes::do_add_annotation(&st, &h, &who(1), "12", body).await.unwrap_err().status, 404);
-    assert_eq!(routes::do_annotations(&st, &who(1), "12").unwrap().1, json!({"annotations": []}));
+    assert_eq!(routes::do_annotations(&st, &h, &who(1), "12").await.unwrap().1, json!({"annotations": []}));
 }
 
 #[test]
@@ -157,32 +157,32 @@ async fn annotations_are_kept_per_person_and_per_comic() {
     add(&who(2), "12", r#"{"kind":"bookmark","chapter":9}"#).await.unwrap();
     add(&who(1), "13", r#"{"kind":"ink","chapter":0,"data":"{}"}"#).await.unwrap();
     // Each person sees their own, in the order of the pages.
-    let list = |w: i64, item: &str| {
-        routes::do_annotations(&st, &who(w), item).unwrap().1["annotations"]
+    let list = async |w: i64, item: &str| {
+        routes::do_annotations(&st, &h, &who(w), item).await.unwrap().1["annotations"]
             .as_array()
             .unwrap()
             .iter()
             .map(|a| a["chapter"].as_i64().unwrap())
             .collect::<Vec<_>>()
     };
-    assert_eq!(list(1, "12"), [2, 4]);
-    assert_eq!(list(2, "12"), [9]);
-    assert_eq!(list(1, "13"), [0]);
+    assert_eq!(list(1, "12").await, [2, 4]);
+    assert_eq!(list(2, "12").await, [9]);
+    assert_eq!(list(1, "13").await, [0]);
     // Another person's, or another comic's, id is not found, and changes nothing.
-    assert_eq!(routes::do_update_annotation(&st, &who(2), "12", &id.to_string(), br#"{"note":"x"}"#).unwrap_err().status, 404);
-    assert_eq!(routes::do_update_annotation(&st, &who(1), "13", &id.to_string(), br#"{"note":"x"}"#).unwrap_err().status, 404);
-    assert_eq!(routes::do_remove_annotation(&st, &who(2), "12", &id.to_string()).unwrap_err().status, 404);
-    assert_eq!(routes::do_remove_annotation(&st, &who(1), "12", "x").unwrap_err().status, 404);
+    assert_eq!(routes::do_update_annotation(&st, &h, &who(2), "12", &id.to_string(), br#"{"note":"x"}"#).await.unwrap_err().status, 404);
+    assert_eq!(routes::do_update_annotation(&st, &h, &who(1), "13", &id.to_string(), br#"{"note":"x"}"#).await.unwrap_err().status, 404);
+    assert_eq!(routes::do_remove_annotation(&st, &h, &who(2), "12", &id.to_string()).await.unwrap_err().status, 404);
+    assert_eq!(routes::do_remove_annotation(&st, &h, &who(1), "12", "x").await.unwrap_err().status, 404);
     // The person's own change what the patch names, and nothing else.
-    routes::do_update_annotation(&st, &who(1), "12", &id.to_string(), br#"{"note":"changed","pos":0.75}"#).unwrap();
-    let a = routes::do_annotations(&st, &who(1), "12").unwrap().1["annotations"][1].clone();
+    routes::do_update_annotation(&st, &h, &who(1), "12", &id.to_string(), br#"{"note":"changed","pos":0.75}"#).await.unwrap();
+    let a = routes::do_annotations(&st, &h, &who(1), "12").await.unwrap().1["annotations"][1].clone();
     assert_eq!(
         (a["note"].as_str(), a["pos"].as_f64(), a["quote"].as_str(), a["color"].as_str(), a["chapter"].as_i64()),
         (Some("changed"), Some(0.75), Some("q"), Some("yellow"), Some(4))
     );
-    routes::do_remove_annotation(&st, &who(1), "12", &id.to_string()).unwrap();
-    assert_eq!(list(1, "12"), [2]);
-    assert_eq!(routes::do_remove_annotation(&st, &who(1), "12", &id.to_string()).unwrap_err().status, 404);
+    routes::do_remove_annotation(&st, &h, &who(1), "12", &id.to_string()).await.unwrap();
+    assert_eq!(list(1, "12").await, [2]);
+    assert_eq!(routes::do_remove_annotation(&st, &h, &who(1), "12", &id.to_string()).await.unwrap_err().status, 404);
 }
 
 #[tokio::test]
@@ -209,7 +209,7 @@ async fn annotations_that_are_not_what_the_route_takes_are_refused() {
     assert_eq!(routes::do_add_annotation(&st, &h, &w, "12", ink.as_bytes()).await.unwrap_err().status, 413);
     let huge = vec![b' '; routes::MAX_ANNOTATION_BODY + 1];
     assert_eq!(routes::do_add_annotation(&st, &h, &w, "12", &huge).await.unwrap_err().status, 413);
-    assert_eq!(routes::do_update_annotation(&st, &w, "12", "1", &huge).unwrap_err().status, 413);
+    assert_eq!(routes::do_update_annotation(&st, &h, &w, "12", "1", &huge).await.unwrap_err().status, 413);
     let ink_ok = format!(r#"{{"kind":"ink","data":"{}"}}"#, "x".repeat(256 << 10));
     assert_eq!(routes::do_add_annotation(&st, &h, &w, "12", ink_ok.as_bytes()).await.unwrap().0, 201);
 }
@@ -312,4 +312,16 @@ fn the_database_lives_in_the_data_folder_and_survives_a_backup_and_a_restore() {
     st.uninstall(true).unwrap();
     // No data folder: said in words, never a crash.
     assert_eq!(State::new(None).db().err().unwrap().status, 503);
+}
+
+#[tokio::test]
+async fn notes_follow_what_the_person_may_open() {
+    let st = state();
+    let server = Server::new();
+    server.hide("12");
+    let h = host(&server);
+    let w = who(1);
+    assert_eq!(routes::do_annotations(&st, &h, &w, "12").await.unwrap_err().status, 404);
+    assert_eq!(routes::do_update_annotation(&st, &h, &w, "12", "1", br#"{"note":"x"}"#).await.unwrap_err().status, 404);
+    assert_eq!(routes::do_remove_annotation(&st, &h, &w, "12", "1").await.unwrap_err().status, 404);
 }

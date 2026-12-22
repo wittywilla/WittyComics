@@ -128,6 +128,9 @@ impl Comics {
     /// Reads comics with the cache in `root` (none: only ZIP comics can be read) and archives
     /// decoded by `runner`.
     pub fn new(root: Option<PathBuf>, runner: Runner) -> Self {
+        if let Runner::Child { exe } = &runner {
+            witty_comic::convert::use_worker(exe.clone());
+        }
         let djvu = Arc::new(Djvu::new(runner.clone()));
         Comics {
             root,

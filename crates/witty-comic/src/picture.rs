@@ -118,8 +118,8 @@ impl Page {
         }
         match sniff_picture(&bytes) {
             // What a browser can't show is converted to JPEG: JPEG XL, TIFF, HEIC and JPEG 2000 are read here.
-            Some(p @ (Picture::Jxl | Picture::Tiff | Picture::Heic | Picture::Jp2)) => {
-                let jpeg = crate::convert::page_jpeg(p, &bytes)?;
+            Some(Picture::Jxl | Picture::Tiff | Picture::Heic | Picture::Jp2) => {
+                let jpeg = crate::convert::page_jpeg(&bytes)?;
                 if jpeg.len() as u64 > MAX_PAGE_ANSWER {
                     return Err(Error::PageTooBig);
                 }

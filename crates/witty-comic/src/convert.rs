@@ -6,12 +6,16 @@
 //! JPEG for a poster. Alpha is laid over white; wide-gamut and grey images are converted to sRGB.
 
 use std::io::Cursor;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock, TryLockError};
+use std::time::{Duration, Instant};
 
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
 use jpeg_encoder::{ColorType, Encoder};
 use jxl_oxide::{AllocTracker, EnumColourEncoding, JxlImage, Moxcms, PixelFormat, RenderingIntent};
 
 use crate::error::{Error, Result};
+use crate::proc::Cancel;
 
 /// The most pixels a page may have to be converted: the decoders hold several copies of them.
 pub const MAX_PIXELS: u64 = 25_000_000;
@@ -138,8 +142,58 @@ pub fn to_jpeg(r: &Raster, quality: u8) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// The longest converting one picture may take.
+pub const CONVERT_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The program that is started to convert, once [`use_worker`] has said.
+static WORKER: OnceLock<PathBuf> = OnceLock::new();
+/// One conversion at a time, whoever asks: each may take all the memory one may.
+static ONE: Mutex<()> = Mutex::new(());
+
+/// From now on pictures are converted in a child of `exe`, with its time and memory limits.
+pub fn use_worker(exe: PathBuf) {
+    let _ = WORKER.set(exe);
+}
+
+/// Converts in the worker when there is one.
+fn converted(what: &str, bytes: &[u8]) -> Result<Vec<u8>> {
+    let began = Instant::now();
+    let _one = loop {
+        match ONE.try_lock() {
+            Ok(one) => break one,
+            Err(TryLockError::Poisoned(p)) => break p.into_inner(),
+            Err(TryLockError::WouldBlock) if began.elapsed() > CONVERT_TIMEOUT => return Err(Error::TimedOut),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    };
+    match WORKER.get() {
+        Some(exe) => crate::worker::convert_in_child(exe, what, bytes, CONVERT_TIMEOUT, &Cancel::new()),
+        None => in_this_process(what, bytes),
+    }
+}
+
+/// Converts here. `what` is `page`, or `poster WIDTH HEIGHT`.
+pub(crate) fn in_this_process(what: &str, bytes: &[u8]) -> Result<Vec<u8>> {
+    let mut words = what.split(' ');
+    let kind = words.next();
+    let mut number = || words.next().and_then(|w| w.parse::<u32>().ok()).ok_or(Error::Damaged);
+    let picture = crate::sniff_picture(bytes).ok_or(Error::Picture)?;
+    match kind {
+        Some("page") => page_here(picture, bytes),
+        Some("poster") => {
+            let (width, height) = (number()?, number()?);
+            poster_here(picture, bytes, width, height).ok_or(Error::Damaged)
+        }
+        _ => Err(Error::Damaged),
+    }
+}
+
 /// A page the browser can't show, as JPEG.
-pub fn page_jpeg(kind: crate::Picture, bytes: &[u8]) -> Result<Vec<u8>> {
+pub fn page_jpeg(bytes: &[u8]) -> Result<Vec<u8>> {
+    converted("page", bytes)
+}
+
+fn page_here(kind: crate::Picture, bytes: &[u8]) -> Result<Vec<u8>> {
     let raster = match kind {
         crate::Picture::Jxl => decode_jxl(bytes)?,
         crate::Picture::Tiff => decode(bytes, ImageFormat::Tiff)?,
@@ -153,7 +207,10 @@ pub fn page_jpeg(kind: crate::Picture, bytes: &[u8]) -> Result<Vec<u8>> {
 /// A JPEG that fits in `max_width` by `max_height` (never larger than the picture), for a poster: from
 /// anything a page can be (JPEG, PNG, GIF, WebP, AVIF, BMP, TIFF, JPEG XL, HEIC, JPEG 2000). `None` when it can't be decoded.
 pub fn poster_jpeg(bytes: &[u8], max_width: u32, max_height: u32) -> Option<Vec<u8>> {
-    let kind = crate::sniff_picture(bytes)?;
+    converted(&format!("poster {max_width} {max_height}"), bytes).ok()
+}
+
+fn poster_here(kind: crate::Picture, bytes: &[u8], max_width: u32, max_height: u32) -> Option<Vec<u8>> {
     let raster = match kind {
         crate::Picture::Jxl => decode_jxl(bytes).ok()?,
         crate::Picture::Jpeg => decode(bytes, ImageFormat::Jpeg).ok()?,
