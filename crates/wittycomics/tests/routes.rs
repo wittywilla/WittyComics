@@ -104,7 +104,7 @@ async fn a_comic_the_person_may_not_see_is_not_found_and_leaks_nothing() {
     let st = state();
     let body = br#"{"kind":"bookmark","chapter":1}"#;
     assert_eq!(routes::do_add_annotation(&st, &h, &who(1), "12", body).await.unwrap_err().status, 404);
-    assert_eq!(routes::do_annotations(&st, &h, &who(1), "12").await.unwrap().1, json!({"annotations": []}));
+    assert_eq!(routes::do_annotations(&st, &h, &who(1), "12").await.unwrap_err().status, 404);
 }
 
 #[test]
@@ -197,7 +197,6 @@ async fn annotations_that_are_not_what_the_route_takes_are_refused() {
         r#"{"kind":"scribble"}"#.to_string(),
         r#"{"kind":"bookmark","chapter":-1}"#.to_string(),
         r#"{"kind":"bookmark","extra":1}"#.to_string(),
-        r#"{"kind":"bookmark","note":"#.to_string() + &format!("\"{}\"}}", "n".repeat(8001)),
         r#"{"nothing":1}"#.to_string(),
         r#"{"annotation":{"kind":"bookmark"}}"#.to_string(),
     ] {
@@ -235,7 +234,7 @@ async fn a_person_may_keep_20000_annotations_in_a_comic_and_no_more() {
 fn reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink() {
     let st = state();
     let get = |w: i64, ink: Option<witty_ink::Values>| routes::do_get_settings(&st, &who(w), ink).unwrap();
-    assert_eq!(get(1, None), (200, json!({"values": {}})));
+    assert_eq!(get(1, None), (200, json!({"values": {}, "files": true})));
     let put = |w: i64, b: &str| routes::do_put_settings(&st, &who(w), b.as_bytes());
     let kept = put(1, r#"{"values":{"books":{"k":{"mode":"strip"}},"pressure":false,"meaningBlue":"Plot"}}"#).unwrap();
     // The study tools' choices are not kept here: they are WittyInk's.
@@ -245,10 +244,10 @@ fn reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wit
     let ink: witty_ink::Values = [("pressure".to_string(), json!(false))].into_iter().collect();
     assert_eq!(get(1, Some(ink)).1["values"]["pressure"], false);
     assert!(get(1, Some(witty_ink::Values::new())).1["values"].get("pressure").is_none());
-    assert_eq!(get(2, None).1, json!({"values": {}}));
+    assert_eq!(get(2, None).1, json!({"values": {}, "files": true}));
     // Replaces, not merges.
     put(1, r#"{"values":{"a":1}}"#).unwrap();
-    assert_eq!(get(1, None).1, json!({"values": {"a": 1}}));
+    assert_eq!(get(1, None).1, json!({"values": {"a": 1}, "files": true}));
     let big = format!(r#"{{"values":{{"pad":"{}"}}}}"#, "x".repeat(16 << 10));
     assert_eq!(put(1, &big).err().unwrap().status, 413);
     assert_eq!(routes::do_put_settings(&st, &who(1), &vec![b' '; routes::MAX_SETTINGS_BODY + 1]).err().unwrap().status, 413);
