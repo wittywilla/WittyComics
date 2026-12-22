@@ -15,12 +15,14 @@ workspace = true
 # The library's model of a comic: opening a file, ComicInfo.xml, file names, its shelf, places and notes as a file.
 library = ["dep:serde", "dep:serde_json"]
 # Annotations, places and reader settings kept in a SQLite database.
-store = ["library", "dep:rusqlite"]
+store = ["library", "dep:rusqlite", "dep:witty-ink"]
 
 [dependencies]
 rusqlite = { version = "0.37", features = ["bundled"], optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
+# What every reader shares: notes, places and the file they are saved in. No server in it.
+witty-ink = { git = "https://github.com/wittywilla/WittyInk", rev = "88174ae5f6557ee1f3c6462cfdf225af481a9fba", optional = true }
 # ZIP is read in place; only stored and deflate pages (what comics use).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tar = { version = "0.4", default-features = false }
@@ -33,7 +35,9 @@ ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 sevenz-rust2 = { version = "0.28", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
 # Pure-Rust RAR 1.3 to 7 reader; the writer, encryption, recovery and rayon are left off.
 rars = { version = "0.13", default-features = false }
-# Draws DjVu pages (what ddjvu prints) as JPEG, and converts JPEG XL, TIFF and poster pictures.
+# DjVu, decoded in Rust (MIT).
+djvu-rs = "=1.0.0-rc.3"
+# Draws DjVu pages as JPEG, and converts JPEG XL, TIFF and poster pictures.
 jpeg-encoder = "0.7"
 # Pure-Rust decoders: JPEG XL (with a colour manager, one thread), and the formats a poster may be made from.
 jxl-oxide = { version = "0.12", default-features = false, features = ["moxcms"] }

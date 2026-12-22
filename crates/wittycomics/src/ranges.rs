@@ -9,7 +9,6 @@
 use crate::model::Fail;
 use std::future::Future;
 use std::io;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use tokio::runtime::Handle;
@@ -46,10 +45,21 @@ pub trait Hosting: Send + Sync + 'static {
     /// Up to `len` (at most [`MAX_READ`]) bytes of one of an item's files from `start`, fewer at
     /// its end.
     fn read<'a>(&'a self, item: &'a str, index: i64, start: u64, len: u64) -> Fut<'a, Result<Vec<u8>, Fail>>;
+}
 
-    /// The host's tools the module may start, by name (`ddjvu`) and path. Empty when it has none or
-    /// won't say.
-    fn tools(&self) -> Fut<'_, Vec<(String, PathBuf)>>;
+/// Other modules' shared features, called as the person who asked.
+pub struct Person<'a>(pub &'a HostClient);
+
+impl witty_ink::Features for Person<'_> {
+    type Error = witty::Problem;
+
+    async fn call(&self, name: &str, call: &str, body: &serde_json::Value) -> Result<serde_json::Value, witty::Problem> {
+        self.0.call_feature(name, call, body).await
+    }
+
+    fn absent(p: &witty::Problem) -> bool {
+        p.status == 404
+    }
 }
 
 /// The server, over a handler's [`witty::Cx`].
@@ -112,15 +122,6 @@ impl Hosting for ClientHost {
                 }
             }
             Ok(out)
-        })
-    }
-
-    fn tools(&self) -> Fut<'_, Vec<(String, PathBuf)>> {
-        Box::pin(async move {
-            match self.client.list_tools().await {
-                Ok(t) => t.tools.into_iter().map(|t| (t.name, PathBuf::from(t.path))).collect(),
-                Err(_) => Vec::new(),
-            }
         })
     }
 }

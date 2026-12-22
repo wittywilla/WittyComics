@@ -279,12 +279,12 @@ impl Db {
         Ok(db)
     }
 
-    fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
+    pub(crate) fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Now, in Unix seconds.
-    fn seconds(&self) -> i64 {
+    pub(crate) fn seconds(&self) -> i64 {
         (self.now)() / 1000
     }
 
@@ -430,7 +430,11 @@ impl Db {
 
     /// Keeps the person's place, replacing the one before.
     pub fn put_place(&self, user: &str, item: &str, p: &Place) -> Result<(), Error> {
-        let at = self.seconds();
+        self.put_place_at(user, item, p, self.seconds())
+    }
+
+    /// Keeps a place with the time it was reached, as one taken in from elsewhere.
+    pub(crate) fn put_place_at(&self, user: &str, item: &str, p: &Place, at: i64) -> Result<(), Error> {
         self.c().execute(
             "INSERT INTO places(user_id, item_id, position, total, done, at) VALUES(?, ?, ?, ?, ?, ?)
              ON CONFLICT(user_id, item_id) DO UPDATE SET

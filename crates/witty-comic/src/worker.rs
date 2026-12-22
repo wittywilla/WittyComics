@@ -44,6 +44,8 @@ pub fn is_worker(args: &[String]) -> bool {
 
 const MODE_LIST: &str = "list";
 const MODE_UNPACK: &str = "unpack";
+const MODE_DJVU_PAGES: &str = "djvu-pages";
+const MODE_DJVU_DRAW: &str = "djvu-draw";
 
 fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -133,6 +135,35 @@ fn run_code(args: &[String]) -> u8 {
                     for w in &written {
                         let _ = writeln!(out, "W\t{}\t{}", w.size, esc(&w.out));
                     }
+                    let _ = writeln!(out, "OK");
+                    0
+                }
+                Err(e) => {
+                    let _ = writeln!(out, "ERR {}", e.code());
+                    1
+                }
+            }
+        }
+        MODE_DJVU_PAGES => {
+            let Some(path) = line() else { return 1 };
+            watch_parent();
+            match crate::djvu::count_pages(Path::new(&unesc(&path))) {
+                Ok(n) => {
+                    let _ = writeln!(out, "N\t{n}\nOK");
+                    0
+                }
+                Err(e) => {
+                    let _ = writeln!(out, "ERR {}", e.code());
+                    1
+                }
+            }
+        }
+        MODE_DJVU_DRAW => {
+            let (Some(path), Some(page), Some(dst)) = (line(), line(), line()) else { return 1 };
+            let Ok(page) = page.parse() else { return 1 };
+            watch_parent();
+            match crate::djvu::draw_page(Path::new(&unesc(&path)), page, Path::new(&unesc(&dst))) {
+                Ok(()) => {
                     let _ = writeln!(out, "OK");
                     0
                 }
@@ -285,4 +316,17 @@ pub fn unpack_in_child(
         return Err(Error::Damaged);
     }
     Ok(written)
+}
+
+/// Counts a DjVu book's pages in a child.
+pub(crate) fn count_djvu_in_child(exe: &Path, path: &Path, cancel: &Cancel) -> Result<usize> {
+    let request = format!("{}\n", esc(&path.to_string_lossy()));
+    let a = ask(exe, MODE_DJVU_PAGES, &request, crate::djvu::COUNT_TIMEOUT, cancel)?;
+    a.lines.iter().find_map(|l| l.strip_prefix("N\t")?.parse().ok()).ok_or(Error::WorkerGone)
+}
+
+/// Draws one page of a DjVu book into `out` in a child.
+pub(crate) fn draw_djvu_in_child(exe: &Path, path: &Path, page: usize, out: &Path, cancel: &Cancel) -> Result<()> {
+    let request = format!("{}\n{page}\n{}\n", esc(&path.to_string_lossy()), esc(&out.to_string_lossy()));
+    ask(exe, MODE_DJVU_DRAW, &request, crate::djvu::DRAW_TIMEOUT, cancel).map(|_| ())
 }

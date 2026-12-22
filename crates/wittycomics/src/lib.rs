@@ -9,6 +9,7 @@
 //! archives.
 
 pub mod comics;
+pub mod files;
 pub mod model;
 pub mod ranges;
 pub mod routes;

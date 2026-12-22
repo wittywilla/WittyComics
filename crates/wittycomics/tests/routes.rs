@@ -118,13 +118,13 @@ fn chapters_and_searches_are_not_for_comics() {
 
 #[tokio::test]
 async fn a_problem_is_problem_json_with_the_code_and_the_words() {
-    let r = Fail::new(422, "needsdjvu", "DjVu needs DjVuLibre").into_response();
+    let r = Fail::new(422, "damaged", "a damaged comic").into_response();
     assert_eq!(r.status().as_u16(), 422);
     assert_eq!(r.headers()["content-type"], "application/problem+json");
     let body = axum_body(r).await;
-    assert_eq!(body["code"], "needsdjvu");
+    assert_eq!(body["code"], "damaged");
     assert_eq!(body["status"], 422);
-    assert_eq!(body["detail"], "DjVu needs DjVuLibre");
+    assert_eq!(body["detail"], "a damaged comic");
     assert_eq!(body["error"], body["detail"]);
     let r = Fail::not_for_comics("A chapter").into_response();
     let body = axum_body(r).await;

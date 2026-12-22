@@ -3,7 +3,7 @@
 #![allow(missing_docs)]
 
 //! Reading comics made up in code, through a stand-in for the host: ZIP in place with few ranged
-//! reads, TAR and RAR through the cache, DjVu with and without its tools, the page that can't be
+//! reads, TAR and RAR through the cache, DjVu, the page that can't be
 //! shown, the poster and what the scan asks.
 
 mod common;
@@ -194,43 +194,12 @@ fn djvu_header(pages: u8) -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn a_djvu_book_without_the_tools_is_there_but_says_it_needs_them() {
+async fn a_damaged_djvu_book_says_so_and_stops_no_scan() {
     let (s, d) = (Server::new(), tempfile::tempdir().unwrap());
     s.put("3", book("Old.djvu", djvu_header(3)));
     let (h, c) = (host(&s), comics(d.path()));
-    for _ in 0..2 {
-        let f = c.info(&h, "3").await.unwrap_err();
-        assert_eq!((f.status, f.code), (422, "needsdjvu"));
-    }
-    assert_eq!(c.page(&h, "3", 0).await.unwrap_err().code, "needsdjvu");
-    // It's no poster either: a scan goes on.
-    assert!(c.cover(&h, "3").await.unwrap().is_none());
-    assert!(c.djvu(&h).await.is_none());
-    // The host asked for its tools once in a minute, not on every page.
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn a_djvu_book_is_drawn_by_the_hosts_tools() {
-    use std::os::unix::fs::PermissionsExt;
-    let (s, d, bin) = (Server::new(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let script = |name: &str, body: &str| {
-        let p = bin.path().join(name);
-        std::fs::write(&p, format!("#!/bin/sh\n{body}")).unwrap();
-        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
-        p
-    };
-    // ddjvu's last argument is where the picture goes: one red pixel, as a PNM.
-    let ddjvu = script("ddjvu", "for a; do last=$a; done\nprintf 'P6\\n1 1\\n255\\n\\377\\000\\000' > \"$last\"\n");
-    let djvused = script("djvused", "echo 3\n");
-    s.tools.lock().unwrap().extend([("ddjvu".to_string(), ddjvu), ("djvused".to_string(), djvused)]);
-    s.put("3", book("Old.djvu", djvu_header(3)));
-    let (h, c) = (host(&s), comics(d.path()));
-    assert_eq!(c.info(&h, "3").await.unwrap(), 3);
-    let p = c.page(&h, "3", 2).await.unwrap();
-    assert!(p.content_type == "image/jpeg" && p.bytes.starts_with(&[0xff, 0xd8, 0xff]));
-    assert_eq!(c.page(&h, "3", 3).await.unwrap_err().code, "nopage");
-    assert!(c.cover(&h, "3").await.unwrap().is_some());
+    assert_eq!(c.info(&h, "3").await.unwrap_err().status, 422);
+    assert_eq!(c.page(&h, "3", 0).await.unwrap_err().status, 422);
 }
 
 #[tokio::test]
@@ -345,34 +314,6 @@ async fn a_comic_gets_its_poster_once_and_an_admins_picture_stays() {
     // A comic with no page that can be a poster.
     s.put("5", book("e.cbz", zip(&[("1.jxl", &noise(1, 300))])));
     assert_eq!(scan::poster(&c, &h, &pics, &db, "5").await.unwrap(), Poster::NoPicture);
-}
-
-/// With the real DjVuLibre, when it is installed (the test says so and passes when it isn't): the module asks the
-/// host for its tools, draws a page of a book made with `cjb2`, and counts its pages.
-#[tokio::test]
-async fn real_djvulibre_draws_a_page_through_the_module() {
-    let lookup = witty_comic::djvu::ToolLookup::new();
-    let (Some(ddjvu), Some(cjb2)) = (lookup.find("ddjvu"), lookup.find("cjb2")) else {
-        eprintln!("skipped: ddjvu and cjb2 (DjVuLibre) aren't on PATH");
-        return;
-    };
-    let d = tempfile::tempdir().unwrap();
-    let mut pbm = b"P4\n64 64\n".to_vec();
-    pbm.extend((0..64 * 8).map(|i| if (i / 8) % 2 == 0 { 0xF0u8 } else { 0x0F }));
-    let (src, out) = (d.path().join("in.pbm"), d.path().join("one.djvu"));
-    std::fs::write(&src, &pbm).unwrap();
-    assert!(std::process::Command::new(cjb2).arg(&src).arg(&out).status().unwrap().success(), "cjb2 failed");
-    let s = Server::new();
-    s.put("3", book("Real.djvu", std::fs::read(&out).unwrap()));
-    s.tools.lock().unwrap().push(("ddjvu".to_string(), ddjvu));
-    if let Some(p) = lookup.find("djvused") {
-        s.tools.lock().unwrap().push(("djvused".to_string(), p));
-    }
-    let (h, c) = (host(&s), comics(d.path()));
-    assert_eq!(c.info(&h, "3").await.unwrap(), 1);
-    let p = c.page(&h, "3", 0).await.unwrap();
-    assert!(p.content_type == "image/jpeg" && p.bytes.starts_with(&[0xff, 0xd8, 0xff]));
-    assert_eq!(c.page(&h, "3", 1).await.unwrap_err().code, "nopage");
 }
 
 #[tokio::test]

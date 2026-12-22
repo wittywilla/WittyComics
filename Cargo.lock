@@ -84,7 +84,7 @@ dependencies = [
  "sha1 0.10.7",
  "sync_wrapper",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.29.0",
  "tower",
  "tower-layer",
  "tower-service",
@@ -214,6 +214,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "chacha20"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.2",
+ "rand_core 0.10.1",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -334,6 +345,88 @@ dependencies = [
  "block-buffer 0.12.3",
  "const-oid",
  "crypto-common 0.2.2",
+]
+
+[[package]]
+name = "djvu-bitmap"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43ea149f8b73da215d53657bcfe10a9df00c194f61b0bb5ab888e57c3719b20f"
+
+[[package]]
+name = "djvu-bzz"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28ebb9742630d251fb25d3be4e22c0ca86abf9e3adb81296e8d7b5b194f71f00"
+dependencies = [
+ "djvu-zp",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "djvu-iff"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b7a7c5ac7808a0047cbf8c6a313de05ca9bbd1bd0cb5815e5b500b5bd1bc5224"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "djvu-iw44"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cd0f12d11394e8cbe078a59ac96a29b0ed343aca1fbd316a3324913e43ca893e"
+dependencies = [
+ "djvu-pixmap",
+ "djvu-zp",
+ "thiserror 2.0.21",
+ "wide",
+]
+
+[[package]]
+name = "djvu-jb2"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d282b43ce1d971e891f3e4a08abde08e5f39c1140b6f0dae288d903f6dc04288"
+dependencies = [
+ "djvu-bitmap",
+ "djvu-zp",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "djvu-pixmap"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "908b80fb6970645ddb3aa45100af00ee65462e8637d54a13a9dab6cb597b0c44"
+
+[[package]]
+name = "djvu-rs"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "beb3891301cbde65121d5e5042ba31f0f2a2655719e83d839a74a488bafe7eda"
+dependencies = [
+ "djvu-bitmap",
+ "djvu-bzz",
+ "djvu-iff",
+ "djvu-iw44",
+ "djvu-jb2",
+ "djvu-pixmap",
+ "djvu-zp",
+ "png",
+ "thiserror 2.0.21",
+ "wide",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "djvu-zp"
+version = "1.0.0-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a68c285d73415a84b5d0f33ca5180930c765caafb681b7c7770d58cbdf511da"
+dependencies = [
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -511,6 +604,7 @@ dependencies = [
  "js-sys",
  "libc",
  "r-efi 7.2.0",
+ "rand_core 0.10.1",
  "wasm-bindgen",
 ]
 
@@ -1259,7 +1353,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9ef1d0d795eb7d84685bca4f72f3649f064e6641543d3a8c415898726a57b41"
 dependencies = [
  "rand_chacha",
- "rand_core",
+ "rand_core 0.9.5",
+]
+
+[[package]]
+name = "rand"
+version = "0.10.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
+dependencies = [
+ "chacha20",
+ "getrandom 0.4.4",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -1269,7 +1374,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3022b5f1df60f26e1ffddd6c66e8aa15de382ae63b3a0c1bfc0e4d3e3f325cb"
 dependencies = [
  "ppv-lite86",
- "rand_core",
+ "rand_core 0.9.5",
 ]
 
 [[package]]
@@ -1280,6 +1385,12 @@ checksum = "76afc826de14238e6e8c374ddcc1fa19e374fd8dd986b0d2af0d02377261d83c"
 dependencies = [
  "getrandom 0.3.4",
 ]
+
+[[package]]
+name = "rand_core"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "rars"
@@ -1684,7 +1795,19 @@ dependencies = [
  "futures-util",
  "log",
  "tokio",
- "tungstenite",
+ "tungstenite 0.29.0",
+]
+
+[[package]]
+name = "tokio-tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
+dependencies = [
+ "futures-util",
+ "log",
+ "tokio",
+ "tungstenite 0.30.0",
 ]
 
 [[package]]
@@ -1777,8 +1900,24 @@ dependencies = [
  "http",
  "httparse",
  "log",
- "rand",
+ "rand 0.9.5",
  "sha1 0.10.7",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.10.5",
+ "sha1 0.11.0",
  "thiserror 2.0.21",
 ]
 
@@ -1885,6 +2024,15 @@ name = "weezl"
 version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
+
+[[package]]
+name = "wide"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbd369bff78f02972ae98b7c4f78e737b626266f55d779fb1e40e91babb72a09"
+dependencies = [
+ "bytemuck",
+]
 
 [[package]]
 name = "win32job"
@@ -2039,7 +2187,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 [[package]]
 name = "witty"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
+source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90#34772969b8f5627f186ce9a20e5abcaf39593c90"
 dependencies = [
  "axum",
  "base64",
@@ -2050,7 +2198,7 @@ dependencies = [
  "serde_urlencoded",
  "subtle",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.30.0",
  "tower-http",
  "witty-api",
  "witty-screens",
@@ -2059,7 +2207,7 @@ dependencies = [
 [[package]]
 name = "witty-api"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
+source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90#34772969b8f5627f186ce9a20e5abcaf39593c90"
 dependencies = [
  "axum",
  "base64",
@@ -2080,6 +2228,7 @@ version = "0.10.0-alpha"
 dependencies = [
  "bzip2",
  "crc32fast",
+ "djvu-rs",
  "flate2",
  "hayro-jpeg2000",
  "heifer",
@@ -2098,6 +2247,7 @@ dependencies = [
  "tar",
  "tempfile",
  "win32job",
+ "witty-ink",
  "zip",
  "zune-core",
  "zune-jpegxl",
@@ -2106,16 +2256,17 @@ dependencies = [
 [[package]]
 name = "witty-ink"
 version = "0.6.0-alpha"
-source = "git+https://github.com/wittywilla/WittyInk?rev=2277d81348c891a4e83db88604fc78ada1eb03a6#2277d81348c891a4e83db88604fc78ada1eb03a6"
+source = "git+https://github.com/wittywilla/WittyInk?rev=88174ae5f6557ee1f3c6462cfdf225af481a9fba#88174ae5f6557ee1f3c6462cfdf225af481a9fba"
 dependencies = [
+ "serde",
  "serde_json",
- "witty",
+ "sha2 0.10.9",
 ]
 
 [[package]]
 name = "witty-screens"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
+source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90#34772969b8f5627f186ce9a20e5abcaf39593c90"
 dependencies = [
  "flate2",
  "jiff",
@@ -2123,7 +2274,7 @@ dependencies = [
  "regex-lite",
  "serde",
  "serde_json",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
 ]
 
@@ -2138,6 +2289,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1 0.11.0",
+ "sha2 0.10.9",
  "tar",
  "tempfile",
  "tokio",

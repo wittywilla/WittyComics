@@ -7,9 +7,10 @@
 //! The server passes them on at /api/v2/modules/wittycomics/..., once it has checked who asks.
 
 use crate::comics::Comics;
+use crate::files;
 use crate::model::{Fail, Who, who};
 use crate::places::Place;
-use crate::ranges::{ClientHost, Hosting};
+use crate::ranges::{ClientHost, Hosting, MAX_READ, Person};
 use crate::sources::Shelves;
 use crate::state::State;
 use crate::store::{AnnotationPatch, MAX_SETTINGS, NewAnnotation};
@@ -20,7 +21,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use witty::{
     Cx,
-    web::{IntoResponse, Path, Response, Router, StatusCode, get, header, put},
+    web::{BodyStream, IntoResponse, Path, Response, Router, StatusCode, get, header, put},
 };
 
 /// Every route, as `api.json` names them: the method, the path and the operation.
@@ -34,6 +35,10 @@ pub const ROUTES: &[(&str, &str, &str)] = &[
     ("PUT", "/reader/{item}/annotations/{id}", "updateAnnotation"),
     ("DELETE", "/reader/{item}/annotations/{id}", "removeAnnotation"),
     ("GET", "/reader/{item}/notes.md", "exportNotes"),
+    ("GET", "/reader/{item}/notes.json", "saveNotesFile"),
+    ("POST", "/reader/{item}/notes.json", "addNotesFile"),
+    ("GET", "/kept", "exportKept"),
+    ("POST", "/kept", "importKept"),
     ("GET", "/reader/{item}/place", "getPlace"),
     ("PUT", "/reader/{item}/place", "putPlace"),
     ("GET", "/reader/settings", "getReaderSettings"),
@@ -53,6 +58,8 @@ pub struct App {
     pub comics: Comics,
     /// The bookshelves people have open.
     pub shelves: Shelves,
+    /// Sums of comics' files.
+    pub prints: Prints,
 }
 
 /// An answer in JSON that nobody keeps.
@@ -164,7 +171,7 @@ pub fn do_get_settings(state: &State, who: &Who, ink: Option<witty_ink::Values>)
         None => Default::default(),
     };
     values.extend(ink.unwrap_or_default());
-    Ok((200, json!({"values": values})))
+    Ok((200, json!({"values": values, "files": true})))
 }
 
 /// What a PUT of the settings holds: the reader's own (kept here) and the study tools' (for WittyInk).
@@ -269,17 +276,118 @@ async fn put_place(witty::web::State(app): AppState, cx: Cx, Path(item): Path<St
 
 async fn get_settings(witty::web::State(app): AppState, cx: Cx) -> Result<Response, Fail> {
     let me = who(&cx)?;
-    done(do_get_settings(&app.state, &me, witty_ink::fetch(cx.host()).await))
+    done(do_get_settings(&app.state, &me, witty_ink::fetch(&Person(cx.host())).await))
 }
 
 async fn put_settings(witty::web::State(app): AppState, cx: Cx, b: Bytes) -> Result<Response, Fail> {
     let me = who(&cx)?;
     let kept = do_put_settings(&app.state, &me, &b)?;
     // The study tools' choices are WittyInk's; a value it refuses is the person's 400. Without WittyInk they are dropped.
-    let stored = witty_ink::store(cx.host(), &kept.ink)
+    let stored = witty_ink::store(&Person(cx.host()), &kept.ink)
         .await
         .map_err(|p| if p.status == 400 { Fail::bad(p.detail) } else { Fail::from_host(&p) })?;
     done(do_get_settings(&app.state, &me, stored))
+}
+
+/// The largest file that is summed, and how long that may take.
+const MOST_SUMMED: u64 = 512 << 20;
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Sums made already, by item and size.
+pub type Prints = std::sync::Mutex<std::collections::HashMap<(String, u64), String>>;
+
+/// Which copy of a comic the person has: its first file's sum, made from what the server gives them.
+pub struct Summed<'a> {
+    host: Arc<dyn Hosting>,
+    prints: &'a Prints,
+}
+
+/// The sums, asked as the person the call is for.
+pub fn copies<'a>(app: &'a App, cx: &Cx) -> Summed<'a> {
+    Summed { host: ClientHost::person(cx), prints: &app.prints }
+}
+
+impl files::Copies for Summed<'_> {
+    fn print<'a>(&'a self, item: &'a str) -> crate::sources::Fut<'a, Option<witty_ink::file::Fingerprint>> {
+        Box::pin(async move {
+            use sha2::{Digest, Sha256};
+            let file = self.host.files(item).await.ok()?.into_iter().next()?;
+            let key = (item.to_owned(), file.size);
+            let done = |sha256: String| Some(witty_ink::file::Fingerprint { sha256, size: key.1 });
+            if let Some(sum) = self.prints.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&key).cloned() {
+                return done(sum);
+            }
+            if file.size > MOST_SUMMED {
+                return None;
+            }
+            let (mut sum, mut at, until) = (Sha256::new(), 0, std::time::Instant::now() + PATIENCE);
+            while at < file.size {
+                let part = self.host.read(item, file.index, at, (file.size - at).min(MAX_READ)).await.ok()?;
+                if part.is_empty() || std::time::Instant::now() > until {
+                    return None;
+                }
+                sum.update(&part);
+                at += part.len() as u64;
+            }
+            let text: String = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
+            self.prints.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(key.clone(), text.clone());
+            done(text)
+        })
+    }
+}
+
+/// An answer that is saved as a file.
+fn as_file((name, text): (String, String), mime: &str) -> Response {
+    let ascii: String = name.chars().map(|c| if c.is_ascii_graphic() && !matches!(c, '"' | '\\') || c == ' ' { c } else { '_' }).collect();
+    let h = [
+        (header::CONTENT_TYPE, mime.to_owned()),
+        (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{}", crate::sources::escape(&name))),
+        (header::CACHE_CONTROL, "no-store".to_owned()),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+    ];
+    (StatusCode::OK, h, text).into_response()
+}
+
+/// A body read by its pieces, one byte past `most` at the most, which is then refused.
+async fn collect(mut body: BodyStream, most: usize) -> Result<Vec<u8>, Fail> {
+    let mut all = Vec::new();
+    while all.len() <= most
+        && let Some(piece) = body.next().await
+    {
+        all.extend_from_slice(&piece.map_err(|_| Fail::bad("the file didn't arrive whole"))?);
+    }
+    if all.len() > most {
+        return Err(Fail::bad("this file is too large to be notes"));
+    }
+    Ok(all)
+}
+
+async fn save_notes_file(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>) -> Result<Response, Fail> {
+    let me = who(&cx)?;
+    let db = app.state.db()?;
+    let meanings = files::meanings(witty_ink::fetch(&Person(cx.host())).await.iter().flatten());
+    let answer = files::save_file(&db, cx.host(), &copies(&app, &cx), meanings, &me.id, &item).await?;
+    Ok(as_file(answer, "application/json"))
+}
+
+async fn add_notes_file(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>, body: BodyStream) -> Result<Response, Fail> {
+    let me = who(&cx)?;
+    let text = collect(body, witty_ink::file::MOST_FILE).await?;
+    let db = app.state.db()?;
+    Ok(reply(200, &files::add_file(&db, cx.host(), &copies(&app, &cx), &me.id, &item, &text).await?))
+}
+
+async fn export_kept(witty::web::State(app): AppState, cx: Cx) -> Result<Response, Fail> {
+    let me = who(&cx)?;
+    let db = app.state.db()?;
+    Ok(reply(200, &files::export_kept(&db, cx.host(), &me.id).await?))
+}
+
+async fn import_kept(witty::web::State(app): AppState, cx: Cx, body: BodyStream) -> Result<Response, Fail> {
+    let me = who(&cx)?;
+    let text = collect(body, files::MOST_KEPT).await?;
+    let db = app.state.db()?;
+    Ok(reply(200, &files::import_kept(&db, cx.host(), &me.id, &text).await?))
 }
 
 /// The routes, over the module's state.
@@ -292,6 +400,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/reader/{item}/annotations", get(list_annotations).post(add_annotation))
         .route("/reader/{item}/annotations/{id}", put(update_annotation).delete(remove_annotation))
         .route("/reader/{item}/notes.md", get(export_notes))
+        .route("/reader/{item}/notes.json", get(save_notes_file).post(add_notes_file))
+        .route("/kept", get(export_kept).post(import_kept))
         .route("/reader/{item}/place", get(get_place).put(put_place))
         .route("/reader/settings", get(get_settings).put(put_settings))
         .with_state(app)

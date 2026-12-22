@@ -755,7 +755,7 @@
       "kind": "custom",
       "title": "Comics and manga",
       "icon": "comic",
-      "description": "For administrators: what the comic reader opens and how, and whether DjVu books can be opened. Everyone else sees what it is and a way to their books.",
+      "description": "For administrators: what the comic reader opens and how, Everyone else sees what it is and a way to their books.",
       "scope": "wittycomics",
       "sections": [
         {
@@ -763,18 +763,7 @@
           "component": "Text",
           "props": {
             "role": "body",
-            "text": "Comics are CBZ, CBR, CB7 and CBT files in a books library, and the reader opens them page by page, as a spread or as a strip. DjVu books are listed and can be downloaded; they open in the reader only when the server has DjVuLibre, whose ddjvu and djvused programs draw their pages."
-          }
-        },
-        {
-          "id": "djvu",
-          "component": "Text",
-          "props": {
-            "role": "caption",
-            "text": "Is DjVuLibre there? Open the server's diagnostics and look for \"DjVu tools (DjVuLibre)\": it says whether DjVu books can be opened, and what to install when they can't."
-          },
-          "when": {
-            "admin": true
+            "text": "Comics are CBZ, CBR, CB7, CBT and DjVu files in a books library, and the reader opens them page by page, as a spread or as a strip."
           }
         },
         {
@@ -1155,9 +1144,7 @@
           "name": "note",
           "type": "string",
           "label": "Note",
-          "help": "The note's number.",
-          "required": true,
-          "maxLength": 20
+          "required": true
         }
       ]
     }

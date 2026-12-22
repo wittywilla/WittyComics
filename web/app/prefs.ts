@@ -38,8 +38,6 @@ export type Failure = { message: string; code?: string; status?: number; fix?: s
 /** The words for a comic that can't be opened: a title and what to do. */
 export function failureText(f: Failure | undefined, format = ''): { title: string; body: string } {
   switch (f?.code) {
-    case 'needsdjvu':
-      return { title: 'This DjVu book needs DjVuLibre', body: f.fix || 'DjVu books are drawn with DjVuLibre, which isn\'t installed here. The file itself is untouched.' }
     case 'WM4015':
     case 'WM4019':
       return { title: 'No reader for this format', body: `WittyComics has no reader for ${format ? `${format.toUpperCase()} files` : 'this kind of file'}. Another reader module may open it.` }

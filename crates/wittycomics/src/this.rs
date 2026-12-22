@@ -8,6 +8,7 @@
 use crate::model::Fail;
 use crate::scan;
 use crate::state::State;
+use crate::store::Db;
 
 /// The module's id: its fields, sources, commands and pages begin with it.
 pub const MODULE: &str = "wittycomics";
@@ -57,4 +58,9 @@ pub fn remove_mark(state: &State, user: &str, item: &str, id: i64) -> Result<(),
 /// What a page is called.
 pub fn chapter_words(chapter: i64) -> String {
     format!("Page {}", chapter + 1)
+}
+
+/// Removes one of the person's notes, given the database.
+pub fn remove_note(db: &Db, user: &str, item: &str, id: i64) -> Result<(), Fail> {
+    Ok(db.delete_annotation(user, item, id)?)
 }

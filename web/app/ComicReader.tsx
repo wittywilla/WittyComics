@@ -17,7 +17,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { exportNotes, Field, IconBack, IconBookmark, IconNext, IconNotes, IconPrev, IconSettings, Range, Sheet, useAnnotations, useHost } from '@wittywilla/wittyink'
+import { Field, IconBack, IconBookmark, IconNext, IconNotes, IconPrev, IconSettings, NotesFiles, Range, Sheet, useAnnotations, useHost } from '@wittywilla/wittyink'
 import './comics.css'
 import { Bookmarks } from './Bookmarks'
 import type { Finishing } from './place'
@@ -333,10 +333,10 @@ export default function ComicReader() {
       )}
       {marked.length > 0 && <div className="rd-ribbon" aria-label="This page is bookmarked" />}
       {panel === 'marks' && (
-        <Sheet title="Bookmarks" onClose={() => setPanel(null)}
-          actions={marks.length > 0 && <button type="button" className="btn sm ghost" onClick={() => void exportNotes(host, host.book, marks, {}, (n) => `Page ${n + 1}`)}>Save as a file</button>}>
+        <Sheet title="Bookmarks" onClose={() => setPanel(null)}>
           <Bookmarks anns={marks} remove={(a) => void A.remove(a)} note={(a, note) => void A.update(a, { note })}
             open={(n) => { setPanel(null); setPage(n); if (p.mode === 'strip') strip.current?.children[n]?.scrollIntoView(); else root.current?.focus({ preventScroll: true }) }} />
+          <NotesFiles it={host.book} anns={marks} labels={{}} heading={(n) => `Page ${n + 1}`} reload={A.reload} />
         </Sheet>
       )}
       {settings && (

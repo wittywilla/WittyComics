@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-//! Reads comics page by page: ZIP in place, RAR, 7-Zip, TAR (and compressed TAR) and DjVu.
+//! Reads comics page by page: ZIP in place, RAR, 7-Zip, TAR (and compressed TAR) and DjVu, all in Rust with nothing to install.
 //!
 //! The crate has no network and no async code. Input is a [`RandomAccess`] source, so a ZIP
 //! comic is read with a few ranged reads (its directory, then one entry). Formats that can only
@@ -23,6 +23,8 @@ mod error;
 #[cfg(feature = "library")]
 pub mod export;
 pub mod formats;
+#[cfg(feature = "store")]
+pub mod kept;
 mod kind;
 #[cfg(feature = "library")]
 pub mod named;
@@ -100,6 +102,6 @@ pub const FULL_LIST_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 pub const WORKER_MEMORY_MB: u64 = 4096;
 /// How much of a compressed TAR a scan reads through before giving a partial answer.
 pub const SCAN_BUDGET: u64 = 64 << 20;
-/// How many DjVu pages (programs) are drawn or counted at once, for everyone who can open the
+/// How many DjVu pages are drawn or counted at once, for everyone who can open the
 /// book.
 pub const DRAWS_AT_ONCE: usize = 2;

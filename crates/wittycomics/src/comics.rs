@@ -8,7 +8,7 @@
 //! - RAR, 7-Zip, TAR and compressed files are copied (spooled) into the module's cache folder in
 //!   reads of at most 4 MiB, then opened by the comic crate: its child process (this program, started
 //!   with the worker argument) lists and unpacks them a few pages at a time.
-//! - DjVu is spooled the same way and drawn by the host's `ddjvu`, one `Djvu` for the whole process.
+//! - DjVu is spooled the same way and drawn by the comic crate, also in its child, one `Djvu` for the whole process.
 //!
 //! A comic's cache key is its item, the sizes and names of its files and a hash of the first and last
 //! 64 KiB of the main one: the host's file list gives no modified time.
@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use witty_comic::djvu::{Djvu, DjvuTools, LOOK_AGAIN};
+use witty_comic::djvu::Djvu;
 pub use witty_comic::formats::{EXTENSIONS, FORMATS, is_comic_name};
 use witty_comic::{Cancel, Error as ComicError, Kind, Page, Runner, UnpackedComic, ZipComic};
 
@@ -72,19 +72,13 @@ impl Opened {
     }
 }
 
-#[derive(Default)]
-struct DjvuSlot {
-    djvu: Option<Arc<Djvu>>,
-    asked: Option<Instant>,
-}
-
 /// Reads comics for the whole process.
 pub struct Comics {
     root: Option<PathBuf>,
     runner: Runner,
     opened: Mutex<HashMap<String, (Instant, Arc<Opened>)>>,
     unpacked: Mutex<HashMap<String, UnpackedComic>>,
-    djvu: Mutex<DjvuSlot>,
+    djvu: Arc<Djvu>,
     /// One copy to the cache at a time: it is the disk's turn, and what is there is checked again
     /// once it comes.
     spooling: tokio::sync::Mutex<()>,
@@ -127,14 +121,8 @@ impl Comics {
     /// Reads comics with the cache in `root` (none: only ZIP comics can be read) and archives
     /// decoded by `runner`.
     pub fn new(root: Option<PathBuf>, runner: Runner) -> Self {
-        Comics {
-            root,
-            runner,
-            opened: Mutex::default(),
-            unpacked: Mutex::default(),
-            djvu: Mutex::default(),
-            spooling: tokio::sync::Mutex::new(()),
-        }
+        let djvu = Arc::new(Djvu::new(runner.clone()));
+        Comics { root, runner, opened: Mutex::default(), unpacked: Mutex::default(), djvu, spooling: tokio::sync::Mutex::new(()) }
     }
 
     fn root(&self) -> Result<&Path, Fail> {
@@ -175,30 +163,6 @@ impl Comics {
         }
         opened.insert(item.to_string(), (Instant::now(), o.clone()));
         Ok(o)
-    }
-
-    /// The tools of DjVuLibre, asked of the host when first wanted and, while they are missing,
-    /// again after a minute, so installing them is noticed. One [`Djvu`] is made, for the whole
-    /// process: its turns are what bounds the programs running at once.
-    pub async fn djvu(&self, host: &Arc<dyn Hosting>) -> Option<Arc<Djvu>> {
-        {
-            let slot = lock(&self.djvu);
-            if let Some(d) = &slot.djvu {
-                return Some(d.clone());
-            }
-            if slot.asked.is_some_and(|t| t.elapsed() < LOOK_AGAIN) {
-                return None;
-            }
-        }
-        let tools = host.tools().await;
-        let find = |n: &str| tools.iter().find(|(name, _)| name == n).map(|(_, p)| p.clone());
-        let found = DjvuTools { ddjvu: find("ddjvu"), djvused: find("djvused") };
-        let mut slot = lock(&self.djvu);
-        slot.asked = Some(Instant::now());
-        if slot.djvu.is_none() && found.ddjvu.is_some() {
-            slot.djvu = Some(Arc::new(Djvu::new(found)));
-        }
-        slot.djvu.clone()
     }
 
     /// Copies the comic's files into the cache (those not there yet) and answers where the comic
@@ -266,9 +230,9 @@ impl Comics {
                 blocking(move || Ok(ZipComic::open(remote)?.pages().len())).await
             }
             Kind::Djvu => {
-                let djvu = self.djvu(host).await.ok_or(Fail::from_comic(ComicError::NeedsDjVu))?;
+                let djvu = self.djvu.clone();
                 let path = self.spooled(host, item, &o, MAX_SPOOL).await?;
-                blocking(move || Ok(djvu.pages(&path, &cancel))).await
+                blocking(move || djvu.pages(&path, &cancel)).await
             }
             Kind::Unknown => Err(Fail::from_comic(ComicError::Damaged)),
             _ => Ok(self.unpacked_comic(host, item, &o, &cancel).await?.pages().len()),
@@ -290,11 +254,11 @@ impl Comics {
                 blocking(move || ZipComic::open(remote)?.read_page(n)).await
             }
             Kind::Djvu => {
-                let djvu = self.djvu(host).await.ok_or(Fail::from_comic(ComicError::NeedsDjVu))?;
+                let djvu = self.djvu.clone();
                 let path = self.spooled(host, item, o, MAX_SPOOL).await?;
                 let (root, key) = (self.root()?.to_path_buf(), o.key.clone());
                 blocking(move || {
-                    if n >= djvu.pages(&path, &cancel) {
+                    if n >= djvu.pages(&path, &cancel)? {
                         return Err(ComicError::NoSuchPage);
                     }
                     witty_comic::unpacked_page_bytes(&djvu.page_file(&root, &key, &path, n, &cancel)?)
@@ -342,7 +306,7 @@ impl Comics {
         }
         let want = if matches!(o.kind, Kind::Zip) { self.comic_info(host, item).await?.and_then(|i| i.cover).unwrap_or(0) } else { 0 };
         // What can't be a poster is no poster; anything else is a failure.
-        let tolerated = |f: Fail| if matches!(f.code, "picture" | "needsdjvu" | "nopage" | "pagetoobig") { Ok(None) } else { Err(f) };
+        let tolerated = |f: Fail| if matches!(f.code, "picture" | "nopage" | "pagetoobig") { Ok(None) } else { Err(f) };
         let page = match self.page_of(host, item, &o, want).await {
             Ok(p) => p,
             Err(f) if want > 0 && f.code == "nopage" => match self.page_of(host, item, &o, 0).await {

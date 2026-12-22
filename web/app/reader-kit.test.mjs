@@ -131,12 +131,12 @@ test('the person\'s settings are settings.json\'s, and the reader settings are t
 test('a comic that can\'t be opened still gives a host, with the reason', async () => {
   const r = routes()
   const { witty, close } = await bridge(opened('djvu'), (m, p) => {
-    if (m === 'reader.info') throw Object.assign(new Error('needs djvu'), { problem: { code: 'needsdjvu', status: 422, fix: 'Install DjVuLibre.' } })
+    if (m === 'reader.info') throw Object.assign(new Error('damaged'), { problem: { code: 'damaged', status: 422, fix: 'Try another copy.' } })
     return r.answer(m, p)
   })
   const host = await readerHost(witty)
   assert.equal(host.comic, undefined)
-  assert.deepEqual([host.failure.code, host.failure.status, host.failure.fix], ['needsdjvu', 422, 'Install DjVuLibre.'])
+  assert.deepEqual([host.failure.code, host.failure.status, host.failure.fix], ['damaged', 422, 'Try another copy.'])
   close()
 })
 

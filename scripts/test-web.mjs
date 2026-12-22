@@ -68,12 +68,8 @@ test('the reader claims, the scan claims and the code reads the same formats', (
   assert.ok(manifest.extends.scan.identify && manifest.extends.scan.describe)
   const kit = text('web/app/own.js')
   assert.deepEqual(JSON.parse(/COMIC_FORMATS = (\[[^\]]*\])/.exec(kit)[1].replaceAll("'", '"')).sort(), [...formats].sort())
-  // The check the module answers is the one it declares.
-  assert.deepEqual(manifest.extends.checks.map((c) => c.id), ['djvu'])
-  assert.ok(text('crates/wittycomics/src/main.rs').includes('.check("djvu"'))
-  // The tools it starts are the ones it asks the host for.
-  const programs = manifest.permissions.find((p) => p.capability === 'programs').programs
-  assert.ok(programs.includes('tool:ddjvu') && programs.includes('tool:djvused'))
+  // The one program it starts is its own.
+  assert.deepEqual(manifest.permissions.find((p) => p.capability === 'programs').programs, ['main'])
 })
 
 test('every route the view calls is one api.json documents, and the host\'s four are the host\'s', () => {
@@ -106,7 +102,6 @@ test('settings.json has the choices prefs.ts reads, for each person, with the sa
     assert.ok(manifest.settingsPages.some((p) => p.id === v['x-witty-page']), `${k} is on a page the manifest declares`)
     assert.ok(v.title && v.description, `${k} has words`)
   }
-  assert.ok(manifest.settingsPages[0].notes.some((n) => /DjVuLibre/.test(n.text)), 'the settings page says what DjVu needs')
 })
 
 test('screens.json shows something to everyone, with nothing to show, and uses the catalogue\'s icons', () => {
@@ -118,7 +113,6 @@ test('screens.json shows something to everyone, with nothing to show, and uses t
   assert.equal(admin.kind, 'custom')
   assert.ok(admin.sections.some((x) => x.component === 'Text' && !x.when), 'text for everyone, with no library and for non-administrators')
   assert.ok(admin.sections.some((x) => x.component === 'Button' && !x.when), 'something a remote can select, always there')
-  assert.ok(/DjVuLibre/.test(JSON.stringify(admin)), 'the page says what DjVu needs')
   // The names in the SDK's schemas/sdui/9/catalogue/icons.json (at the pinned revision).
   const icons = ["album", "artist", "audiobook", "book", "calendar", "chart", "check", "clock", "close", "collection", "comic", "devices", "disc", "download", "expand", "filter", "fire", "folder", "game", "globe", "grid", "guide", "heart", "history", "home", "info", "kids", "library", "list", "live", "mic", "more", "movie", "music", "photo", "play", "plug", "plus", "podcast", "radio", "record", "search", "settings", "share", "show", "shuffle", "sort", "sparkles", "star", "tv", "user", "users", "video", "warning"]
   const named = new Set()

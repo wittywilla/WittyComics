@@ -25,16 +25,18 @@
 //! the comic crate's worker argument, and then does nothing else.
 
 use serde::Deserialize;
+use serde_json::Value;
 use std::process::ExitCode;
 use std::sync::Arc;
 use witty::{
     Cx, Module, Problem, events,
-    module::{BackupPrepared, CheckResult, Describe, Described, Event, Identified, Identify, Uninstall},
+    module::{BackupPrepared, Describe, Described, Event, Identified, Identify, Uninstall},
 };
 use wittycomics::{
     CACHE,
     comics::Comics,
-    model,
+    files,
+    model::{self, Fail},
     ranges::{ClientHost, Hosting},
     routes::{self, App},
     scan::{self, ClientPictures, Poster},
@@ -88,23 +90,56 @@ async fn poster(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
     Ok(())
 }
 
-/// The check an administrator's diagnostics ask: are the DjVuLibre tools there?
-async fn djvu_check(app: Arc<App>, cx: Cx) -> Result<CheckResult, Problem> {
-    let host: Arc<dyn Hosting> = ClientHost::module(&cx);
-    Ok(if app.comics.djvu(&host).await.is_some() {
-        CheckResult { ok: true, detail: Some("DjVu books can be opened: ddjvu was found.".into()), fix: None }
-    } else {
-        CheckResult {
-            ok: false,
-            detail: Some("DjVu books are listed and can be downloaded, but not opened: ddjvu, a tool of DjVuLibre, wasn't found.".into()),
-            fix: Some("Install DjVuLibre (its ddjvu and djvused programs), then check again.".into()),
-        }
-    })
-}
-
 /// The module is being removed.
 async fn uninstall(app: Arc<App>, u: Uninstall) -> Result<(), Problem> {
     app.state.uninstall(u.remove_data).map_err(|e| Problem::new(500, "COMICS500", "WittyComics couldn't remove its data", e.to_string()))
+}
+
+/// The person behind a call of the shared feature: nobody is refused, and a profile that may not read has no notes.
+fn asker(cx: &Cx) -> Result<sources::Viewer, Fail> {
+    model::who_of(cx.person())?;
+    sources::viewer(cx).ok_or_else(Fail::not_found)
+}
+
+fn asked<T: serde::de::DeserializeOwned>(request: Value) -> Result<T, Fail> {
+    serde_json::from_value(request).map_err(|_| Fail::bad("that isn't what the call takes"))
+}
+
+fn said(answer: &impl serde::Serialize) -> Result<Value, Problem> {
+    serde_json::to_value(answer).map_err(|e| Fail::failed(e).into())
+}
+
+/// The shared feature `notes.comic`: the person's notes, for WittyInk's page of every reader's notes.
+fn share(module: Module, app: &Arc<App>) -> Module {
+    const NAME: &str = "notes.comic";
+    let [a, b, c] = std::array::from_fn::<Arc<App>, 3, _>(|_| app.clone());
+    module
+        .feature(NAME, "list", move |cx: Cx, r: Value| {
+            let app = a.clone();
+            async move {
+                let who = asker(&cx)?;
+                let db = app.state.db()?;
+                said(&files::shared_list(&db, &app.shelves, cx.host(), &routes::copies(&app, &cx), &who, &asked(r)?).await?)
+            }
+        })
+        .feature(NAME, "remove", move |cx: Cx, r: Value| {
+            let app = b.clone();
+            async move {
+                let who = asker(&cx)?;
+                let db = app.state.db()?;
+                files::shared_remove(&db, cx.host(), &who, &asked(r)?).await?;
+                Ok::<Value, Problem>(serde_json::json!({}))
+            }
+        })
+        .feature(NAME, "add", move |cx: Cx, r: Value| {
+            let app = c.clone();
+            async move {
+                let who = asker(&cx)?;
+                let db = app.state.db()?;
+                let ask = asked(r)?;
+                said(&files::shared_add(&db, &app.shelves, cx.host(), &routes::copies(&app, &cx), &who, ask).await?)
+            }
+        })
 }
 
 // One thread is enough for work that is mostly waiting, and it keeps the module small; the comic
@@ -115,16 +150,20 @@ async fn async_main() -> ExitCode {
     // A host that gives no cache folder: one in the data folder, which backups of the settings leave out.
     let cache = witty::cache().or_else(|| state.dir().map(|d| d.join(CACHE)));
     let exe = std::env::current_exe().unwrap_or_else(|_| "wittycomics".into());
-    let app = Arc::new(App { state, comics: Comics::new(cache, witty_comic::Runner::Child { exe }), shelves: Shelves::default() });
-    let [a, b, c, d, e, f, g, h] = std::array::from_fn::<Arc<App>, 8, _>(|_| app.clone());
-    sources::register(Module::new(), &app)
+    let app = Arc::new(App {
+        state,
+        comics: Comics::new(cache, witty_comic::Runner::Child { exe }),
+        shelves: Shelves::default(),
+        prints: Default::default(),
+    });
+    let [a, c, d, e, f, g, h] = std::array::from_fn::<Arc<App>, 7, _>(|_| app.clone());
+    share(sources::register(Module::new(), &app), &app)
         .routes(routes::router(app.clone()))
         .identify(|_, r: Identify| async move { Ok::<Identified, Problem>(scan::identify(&r)) })
         .describe(move |cx, r: Describe| {
             let app = a.clone();
             async move { Ok::<Described, Problem>(scan::describe(&app.comics, &ClientHost::module(&cx), &r).await?) }
         })
-        .check("djvu", move |cx| djvu_check(b.clone(), cx))
         .event(events::USER_DELETED, move |_, ev| forget(c.clone(), ev))
         .event(events::LIBRARY_ITEM_REMOVED, move |_, ev| forget(d.clone(), ev))
         .event(events::LIBRARY_ITEM_ADDED, {

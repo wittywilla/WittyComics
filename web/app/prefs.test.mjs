@@ -26,9 +26,7 @@ test('pick takes only what is allowed', () => {
   assert.equal(pick(undefined, ['a'], 'a'), 'a')
 })
 
-test('a comic that can\'t be opened says why, and DjVu says what to install', () => {
-  assert.match(failureText({ message: 'x', code: 'needsdjvu' }).title, /DjVuLibre/)
-  assert.equal(failureText({ message: 'x', code: 'needsdjvu', fix: 'Install it.' }).body, 'Install it.')
+test('a comic that can\'t be opened says why', () => {
   assert.match(failureText({ message: 'x', code: 'encrypted' }).body, /password/)
   assert.match(failureText({ message: 'x', code: 'damaged' }).title, /can't be opened/)
   assert.match(failureText({ message: 'x', status: 503 }).body, /Try again/)

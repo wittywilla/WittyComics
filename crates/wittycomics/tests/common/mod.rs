@@ -7,7 +7,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use wittycomics::model::Fail;
 use wittycomics::ranges::{FileRef, Fut, Hosting, MAX_READ};
@@ -22,8 +21,6 @@ pub struct Server {
     hidden: Mutex<HashSet<String>>,
     /// Every read of a file: the item, the offset and how many bytes came back.
     pub reads: Mutex<Vec<(String, u64, u64)>>,
-    /// The tools the host has, by name.
-    pub tools: Mutex<Vec<(String, PathBuf)>>,
 }
 
 impl Server {
@@ -79,10 +76,6 @@ impl Hosting for Server {
             self.reads.lock().unwrap().push((item.to_string(), start, (to - from) as u64));
             Ok(b[from..to].to_vec())
         })
-    }
-
-    fn tools(&self) -> Fut<'_, Vec<(String, PathBuf)>> {
-        Box::pin(async move { self.tools.lock().unwrap().clone() })
     }
 }
 

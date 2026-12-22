@@ -44,8 +44,6 @@ pub enum Error {
     /// A page isn't a picture of a kind that is shown as it is: JPEG, PNG, GIF, WebP, AVIF or
     /// BMP.
     Picture,
-    /// A DjVu book needs the DjVuLibre tools, and they aren't there.
-    NeedsDjVu,
 }
 
 /// The result of reading a comic.
@@ -69,14 +67,13 @@ impl Error {
             Error::NoSuchPage => "nopage",
             Error::PageTooBig => "pagetoobig",
             Error::Picture => "picture",
-            Error::NeedsDjVu => "needsdjvu",
         }
     }
 
     /// The error a code stands for. Unknown words are [`Error::Unavailable`]: what comes from
     /// a child is never trusted.
     pub fn from_code(code: &str) -> Error {
-        const ALL: [Error; 15] = [
+        const ALL: [Error; 14] = [
             Error::Encrypted,
             Error::Unsafe,
             Error::TooBig,
@@ -91,7 +88,6 @@ impl Error {
             Error::NoSuchPage,
             Error::PageTooBig,
             Error::Picture,
-            Error::NeedsDjVu,
         ];
         ALL.into_iter().find(|e| e.code() == code).unwrap_or(Error::Unavailable)
     }
@@ -132,7 +128,6 @@ impl fmt::Display for Error {
             Error::NoSuchPage => "There is no such page.",
             Error::PageTooBig => "This page is too large to be shown.",
             Error::Picture => "This page is not a picture that can be shown as it is.",
-            Error::NeedsDjVu => "DjVu books need the DjVuLibre tools (ddjvu).",
         })
     }
 }

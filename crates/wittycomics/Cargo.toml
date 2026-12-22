@@ -14,12 +14,13 @@ http-body-util = "0.1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 sha1 = "0.11"
 tokio = { version = "1", features = ["macros", "rt", "sync"] }
 tracing = "0.1"
-witty = { git = "https://github.com/wittywilla/WittyModule", rev = "1a48f7a96185fcec5dd194e1b4852981763abf12" }
+witty = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "34772969b8f5627f186ce9a20e5abcaf39593c90" }
 witty-comic = { path = "../witty-comic", features = ["store"] }
-witty-ink = { git = "https://github.com/wittywilla/WittyInk", rev = "2277d81348c891a4e83db88604fc78ada1eb03a6" }
+witty-ink = { git = "https://github.com/wittywilla/WittyInk", rev = "88174ae5f6557ee1f3c6462cfdf225af481a9fba" }
 
 [dev-dependencies]
 tempfile = "3"

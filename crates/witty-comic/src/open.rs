@@ -13,7 +13,6 @@ use crate::{
 use sha1::{Digest, Sha1};
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 fn is_info(name: &str) -> bool {
     name.to_ascii_lowercase().rsplit('/').next() == Some("comicinfo.xml")
@@ -39,7 +38,7 @@ pub fn info_in_archive(runner: &Runner, path: &Path, root: &Path, key: &str, can
 enum Inside {
     Zip(Box<ZipComic<File>>),
     Unpacked(UnpackedComic),
-    Djvu { djvu: Arc<Djvu>, pages: usize },
+    Djvu { djvu: Box<Djvu>, pages: usize },
 }
 
 /// One comic file.
@@ -64,15 +63,15 @@ fn key_of(path: &Path) -> Result<String> {
 
 impl Comic {
     /// Opens a comic by what its bytes are. Pages that have to be unpacked or drawn go under
-    /// `cache_root`. DjVu books need `djvu` ([`Error::NeedsDjVu`] without it).
-    pub fn open_path(path: &Path, cache_root: &Path, runner: Runner, djvu: Option<Arc<Djvu>>, cancel: &Cancel) -> Result<Self> {
+    /// `cache_root`.
+    pub fn open_path(path: &Path, cache_root: &Path, runner: Runner, cancel: &Cancel) -> Result<Self> {
         let key = key_of(path)?;
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
         let inside = match sniff_source(&File::open(path)?, name)? {
             Kind::Zip => Inside::Zip(Box::new(ZipComic::open(File::open(path)?)?)),
             Kind::Djvu => {
-                let djvu = djvu.filter(|d| d.can_draw()).ok_or(Error::NeedsDjVu)?;
-                let pages = djvu.pages(path, cancel);
+                let djvu = Box::new(Djvu::new(runner.clone()));
+                let pages = djvu.pages(path, cancel)?;
                 Inside::Djvu { djvu, pages }
             }
             Kind::Unknown => return Err(Error::Damaged),

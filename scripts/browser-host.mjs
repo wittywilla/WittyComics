@@ -3,7 +3,7 @@
 // The made-up host scripts/browser.mjs uses: serves a page that holds the reader view in a sandboxed frame and
 // answers the view bridge, serves the built view under the content rules a host gives a view, and gives a
 // comic of pictures it draws itself (no file of anyone's is used). Four comics: `wide` (as `ok`, but its fourth page is a spread already), `ok` (six pages), `bad` (its
-// last page is a kind the browser can't show, as a JPEG XL page would be) and `djvu` (needs DjVuLibre).
+// last page is a kind the browser can't show, as a JPEG XL page would be) and `djvu` (a damaged book).
 import { readFileSync, existsSync } from 'node:fs'
 import { join, extname } from 'node:path'
 import { deflateSync } from 'node:zlib'
@@ -56,7 +56,7 @@ const problem = (status, code, message, extra = {}) => ({ code: -32000, message,
 const answers = {
   hello: () => ({ api: '7', module: 'wittycomics', view: 'read', params, person: { id: 1, name: 'Alex', admin: false }, device: 'web', platform: 'web', theme: { mode: 'dark', tokens }, locale: 'en' }),
   'reader.info': () => {
-    if (comic === 'djvu') throw problem(422, 'needsdjvu', 'This DjVu book needs DjVuLibre.', { fix: 'Install DjVuLibre on the server.' })
+    if (comic === 'djvu') throw problem(422, 'damaged', 'The file is damaged.')
     return { pages: ${PAGES} }
   },
   'reader.page': (p) => (window.__log.push(['page', p.n]), { url: location.origin + '/api/reader/page-' + comic + '-' + p.n + '.png?ticket=t' }),

@@ -3,7 +3,7 @@
 
 // Opens WittyComics' reader view in a headless Chrome the way a host does, and uses it as a person would: the
 // pages show, the arrows and the slider turn them in the reading direction, the progress is told to the host, a
-// page that can't be shown says so, the layouts change and are kept for the comic, a comic that needs DjVuLibre
+// page that can't be shown says so, the layouts change and are kept for the comic, a damaged comic
 // says so, and no request is blocked by the view's content rules and no error is on the page. It needs Node 22 or
 // later, Chrome and a built module (npm run build), and nothing from npm:
 //
@@ -291,13 +291,13 @@ try {
   await until('down goes back to the page', () => run("document.activeElement.classList.contains('reader')", view))
   assert.match(await text(view), /Page 2 of 6/, 'moving about the bar turned no page')
 
-  // A DjVu book without the tools: the reader says what is needed, and can close.
+  // A damaged book: the reader says so, and can close.
   view = await open('?comic=djvu')
-  await until('the reader says what DjVu needs', async () => /DjVuLibre/.test(await text(view)))
+  await until('the reader says the book is damaged', async () => /damaged/.test(await text(view)))
   assert.ok(/Close/.test(await text(view)))
   await click(view, '.comic-missing button')
   await until('Close asks the host to close the view', () => logged(/\["close"\]/))
-  await shot('djvu')
+  await shot('damaged')
   assert.deepEqual(bad.filter((m) => !/focus-without-user-activation|Failed to load resource/.test(m)), [], 'the view loads without an error or a blocked request')
   console.log('WittyComics reader works')
 } finally {
