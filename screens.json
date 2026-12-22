@@ -850,36 +850,11 @@
         },
         {
           "name": "format",
-          "type": "enum",
+          "type": "string",
           "label": "Format",
-          "help": "Only this format.",
-          "options": [
-            {
-              "value": "",
-              "label": "Every format"
-            },
-            {
-              "value": "cbz",
-              "label": "CBZ"
-            },
-            {
-              "value": "cbr",
-              "label": "CBR"
-            },
-            {
-              "value": "cb7",
-              "label": "CB7"
-            },
-            {
-              "value": "cbt",
-              "label": "CBT"
-            },
-            {
-              "value": "djvu",
-              "label": "DjVu"
-            }
-          ],
-          "default": ""
+          "help": "Only this format: cbz, cbr, cb7, cbt, djvu; $item on the page of a format, empty for every format.",
+          "default": "",
+          "maxLength": 16
         },
         {
           "name": "genre",

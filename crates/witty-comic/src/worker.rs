@@ -44,8 +44,14 @@ pub fn is_worker(args: &[String]) -> bool {
 
 const MODE_LIST: &str = "list";
 const MODE_UNPACK: &str = "unpack";
+const MODE_CONVERT: &str = "convert";
+/// How the worker ends when it takes more memory than it may.
+const OVER_MEMORY: i32 = 86;
+/// The most bytes of a picture handed to the worker.
+const MOST_PICTURE: usize = 256 << 20;
 const MODE_DJVU_PAGES: &str = "djvu-pages";
 const MODE_DJVU_DRAW: &str = "djvu-draw";
+const MODE_DJVU_SIZES: &str = "djvu-sizes";
 
 fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -88,7 +94,11 @@ pub fn run(args: &[String]) -> std::process::ExitCode {
 
 fn run_code(args: &[String]) -> u8 {
     let Some(mode) = args.get(2) else { return 2 };
-    confine();
+    if confine().is_err() {
+        // Without its limits it does nothing at all.
+        println!("ERR unavailable");
+        return 1;
+    }
     let mut input = BufReader::with_capacity(1 << 16, std::io::stdin());
     let mut line = || -> Option<String> {
         let mut s = String::new();
@@ -99,6 +109,26 @@ fn run_code(args: &[String]) -> u8 {
     };
     let out = std::io::stdout();
     let mut out = out.lock();
+    if mode == MODE_CONVERT {
+        // What to make, how many bytes follow, then the picture itself.
+        let (Some(what), Some(length)) = (line(), line()) else { return 1 };
+        let Ok(length) = length.parse::<usize>() else { return 1 };
+        if length > MOST_PICTURE {
+            return 1;
+        }
+        let mut bytes = vec![0; length];
+        if std::io::Read::read_exact(&mut input, &mut bytes).is_err() {
+            return 1;
+        }
+        watch_parent();
+        return match crate::convert::in_this_process(&what, &bytes) {
+            Ok(jpeg) => u8::from(out.write_all(b"OK\n").and_then(|()| out.write_all(&jpeg)).and_then(|()| out.flush()).is_err()),
+            Err(e) => {
+                let _ = writeln!(out, "ERR {}", e.code());
+                1
+            }
+        };
+    }
     match mode.as_str() {
         MODE_LIST => {
             let (Some(path), Some(budget)) = (line(), line()) else { return 1 };
@@ -158,6 +188,23 @@ fn run_code(args: &[String]) -> u8 {
                 }
             }
         }
+        MODE_DJVU_SIZES => {
+            let Some(path) = line() else { return 1 };
+            watch_parent();
+            match crate::djvu::measure_pages(Path::new(&unesc(&path))) {
+                Ok(sizes) => {
+                    for (w, h) in sizes {
+                        let _ = writeln!(out, "S\t{w}\t{h}");
+                    }
+                    let _ = writeln!(out, "OK");
+                    0
+                }
+                Err(e) => {
+                    let _ = writeln!(out, "ERR {}", e.code());
+                    1
+                }
+            }
+        }
         MODE_DJVU_DRAW => {
             let (Some(path), Some(page), Some(dst)) = (line(), line(), line()) else { return 1 };
             let Ok(page) = page.parse() else { return 1 };
@@ -187,39 +234,62 @@ fn watch_parent() {
     });
 }
 
-#[cfg(unix)]
-fn confine() {
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    {
-        // Nothing this process runs can gain privileges, and no more memory than is needed
-        // for the biggest 7-Zip dictionary is its to take.
-        let _ = rustix::thread::set_no_new_privs(true);
-        let bytes = crate::WORKER_MEMORY_MB << 20;
-        let _ = rustix::process::setrlimit(
-            rustix::process::Resource::As,
-            rustix::process::Rlimit { current: Some(bytes), maximum: Some(bytes) },
-        );
+/// Puts the worker's limits on it. An error: one couldn't be set, so it must not do the work.
+fn confine() -> std::result::Result<(), ()> {
+    limit_memory(crate::WORKER_MEMORY_MB << 20)?;
+    system_limits()
+}
+
+/// Ends the process when it holds more memory than it may. It works the same on every system, so there is
+/// always at least this limit.
+fn limit_memory(most: u64) -> std::result::Result<(), ()> {
+    let held = || memory_stats::memory_stats().map(|m| m.physical_mem as u64);
+    if held().is_none_or(|h| h >= most) {
+        return Err(());
     }
+    std::thread::Builder::new()
+        .stack_size(64 << 10)
+        .spawn(move || {
+            loop {
+                if held().is_none_or(|h| h > most) {
+                    std::process::exit(OVER_MEMORY);
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        })
+        .map(|_| ())
+        .map_err(|_| ())
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn system_limits() -> std::result::Result<(), ()> {
+    // Nothing this process runs can gain privileges, and the system refuses it memory well past its own limit,
+    // for what would ask for it all at once.
+    rustix::thread::set_no_new_privs(true).map_err(|_| ())?;
+    let bytes = (crate::WORKER_MEMORY_MB * 2) << 20;
+    rustix::process::setrlimit(rustix::process::Resource::Data, rustix::process::Rlimit { current: Some(bytes), maximum: Some(bytes) })
+        .map_err(|_| ())
 }
 
 #[cfg(windows)]
-fn confine() {
+fn system_limits() -> std::result::Result<(), ()> {
     use win32job::{Job, PriorityClass};
     // A job that ends this process with its handle, at a lower priority. The handle is kept
     // until the process ends.
-    if let Ok(job) = Job::create() {
-        if let Ok(mut info) = job.query_extended_limit_info() {
-            info.limit_kill_on_job_close();
-            info.limit_priority_class(PriorityClass::BelowNormal);
-            let _ = job.set_extended_limit_info(&info);
-        }
-        let _ = job.assign_current_process();
-        std::mem::forget(job);
-    }
+    let job = Job::create().map_err(|_| ())?;
+    let mut info = job.query_extended_limit_info().map_err(|_| ())?;
+    info.limit_kill_on_job_close();
+    info.limit_priority_class(PriorityClass::BelowNormal);
+    job.set_extended_limit_info(&info).map_err(|_| ())?;
+    job.assign_current_process().map_err(|_| ())?;
+    std::mem::forget(job);
+    Ok(())
 }
 
-#[cfg(not(any(unix, windows)))]
-fn confine() {}
+#[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
+fn system_limits() -> std::result::Result<(), ()> {
+    Ok(())
+}
 
 fn command(exe: &Path, mode: &str) -> Command {
     let mut cmd = Command::new(exe);
@@ -240,6 +310,9 @@ struct Answer {
 
 fn ask(exe: &Path, mode: &str, request: &str, timeout: Duration, cancel: &Cancel) -> Result<Answer> {
     let done = run_bounded(command(exe, mode), Some(request.as_bytes()), timeout, cancel)?;
+    if done.status.code() == Some(OVER_MEMORY) {
+        return Err(Error::TooBig);
+    }
     let text = String::from_utf8_lossy(&done.stdout);
     let mut a = Answer { ok: false, code: None, lines: Vec::new() };
     for l in text.lines() {
@@ -318,6 +391,26 @@ pub fn unpack_in_child(
     Ok(written)
 }
 
+/// Makes a picture into a JPEG in a child. `what` is as [`in_this_process`](crate::convert::in_this_process) takes it.
+pub(crate) fn convert_in_child(exe: &Path, what: &str, bytes: &[u8], timeout: Duration, cancel: &Cancel) -> Result<Vec<u8>> {
+    if bytes.len() > MOST_PICTURE {
+        return Err(Error::PageTooBig);
+    }
+    let mut request = format!("{what}\n{}\n", bytes.len()).into_bytes();
+    request.extend_from_slice(bytes);
+    let done = run_bounded(command(exe, MODE_CONVERT), Some(&request), timeout, cancel)?;
+    if done.status.code() == Some(OVER_MEMORY) {
+        return Err(Error::PageTooBig);
+    }
+    if let Some(jpeg) = done.stdout.strip_prefix(b"OK\n")
+        && done.status.success()
+    {
+        return Ok(jpeg.to_vec());
+    }
+    let said = String::from_utf8_lossy(&done.stdout);
+    Err(said.lines().next().and_then(|l| l.strip_prefix("ERR ")).map_or(Error::WorkerGone, Error::from_code))
+}
+
 /// Counts a DjVu book's pages in a child.
 pub(crate) fn count_djvu_in_child(exe: &Path, path: &Path, cancel: &Cancel) -> Result<usize> {
     let request = format!("{}\n", esc(&path.to_string_lossy()));
@@ -325,8 +418,30 @@ pub(crate) fn count_djvu_in_child(exe: &Path, path: &Path, cancel: &Cancel) -> R
     a.lines.iter().find_map(|l| l.strip_prefix("N\t")?.parse().ok()).ok_or(Error::WorkerGone)
 }
 
+/// Measures a DjVu book's pages in a child.
+pub(crate) fn measure_djvu_in_child(exe: &Path, path: &Path, cancel: &Cancel) -> Result<Vec<(u32, u32)>> {
+    let request = format!("{}\n", esc(&path.to_string_lossy()));
+    let a = ask(exe, MODE_DJVU_SIZES, &request, crate::djvu::COUNT_TIMEOUT, cancel)?;
+    let side = |l: &str| {
+        let (w, h) = l.strip_prefix("S\t")?.split_once('\t')?;
+        Some((w.parse().ok()?, h.parse().ok()?))
+    };
+    a.lines.iter().take(crate::MAX_COMIC_PAGES).map(|l| side(l).ok_or(Error::WorkerGone)).collect()
+}
+
 /// Draws one page of a DjVu book into `out` in a child.
 pub(crate) fn draw_djvu_in_child(exe: &Path, path: &Path, page: usize, out: &Path, cancel: &Cancel) -> Result<()> {
     let request = format!("{}\n{page}\n{}\n", esc(&path.to_string_lossy()), esc(&out.to_string_lossy()));
     ask(exe, MODE_DJVU_DRAW, &request, crate::djvu::DRAW_TIMEOUT, cancel).map(|_| ())
+}
+
+#[cfg(test)]
+mod limit_tests {
+    use super::*;
+
+    #[test]
+    fn a_limit_that_cannot_hold_means_nothing_starts() {
+        // Already over it, as it is when it starts.
+        assert!(limit_memory(1).is_err());
+    }
 }

@@ -52,7 +52,7 @@ pub use kind::{Compression, Kind, base_name, is_later_volume, later_volumes, nam
 pub use names::{ListCache, comic_page_ext, is_web_page, natural_less, page_names, zip_page_names};
 #[cfg(feature = "library")]
 pub use open::{Comic, info_in_archive};
-pub use picture::{Page, Picture, sniff_picture};
+pub use picture::{Page, Picture, picture_size, sniff_picture};
 pub use proc::Cancel;
 pub use source::{Cursor, RandomAccess, read_exact_at, spool};
 pub use unpacked::{Runner, UnpackedComic, unpacked_page_bytes};
@@ -99,7 +99,7 @@ pub const LIST_TIMEOUT: Duration = Duration::from_secs(60);
 /// How long listing a whole archive may take: a whole `.tar.gz`, on the slowest hardware.
 pub const FULL_LIST_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// The most memory a child may use, in MiB: enough for a 7z made with the largest settings.
-pub const WORKER_MEMORY_MB: u64 = 4096;
+pub const WORKER_MEMORY_MB: u64 = 512;
 /// How much of a compressed TAR a scan reads through before giving a partial answer.
 pub const SCAN_BUDGET: u64 = 64 << 20;
 /// How many DjVu pages are drawn or counted at once, for everyone who can open the

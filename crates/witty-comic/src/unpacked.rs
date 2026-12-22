@@ -11,8 +11,8 @@ use crate::{MAX_COMIC_CACHE, MAX_PAGE_ANSWER, MAX_UNPACK_PAGE, READ_AHEAD, UNPAC
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::{Condvar, LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 /// Where hostile archives are decoded.
 #[derive(Debug, Clone)]
@@ -56,8 +56,51 @@ impl Runner {
     }
 }
 
-/// Each unpack costs a process and a disk, so they come one at a time.
-static UNPACK: Mutex<()> = Mutex::new(());
+/// Each unpack costs a process and a disk, so only this many go at once, and one for each book.
+const UNPACKS: usize = 2;
+/// The longest a page waits for its turn.
+const PATIENCE: Duration = Duration::from_secs(90);
+/// The room the disk keeps: nothing is unpacked into less.
+const ROOM: u64 = 512 << 20;
+
+/// The books being unpacked now.
+#[derive(Default)]
+struct Turns {
+    busy: Mutex<Vec<PathBuf>>,
+    freed: Condvar,
+}
+
+static TURNS: LazyLock<Turns> = LazyLock::new(Turns::default);
+
+struct Turn<'a>(&'a Turns, PathBuf);
+
+impl Turns {
+    /// Waits until the book isn't being unpacked and there is a place.
+    fn take(&self, book: &Path, cancel: &Cancel, patience: Duration) -> Result<Turn<'_>> {
+        let began = Instant::now();
+        let mut busy = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if cancel.is_cancelled() {
+                return Err(Error::Cancelled);
+            }
+            if busy.len() < UNPACKS && !busy.iter().any(|b| b == book) {
+                busy.push(book.to_path_buf());
+                return Ok(Turn(self, book.to_path_buf()));
+            }
+            if began.elapsed() >= patience {
+                return Err(Error::TimedOut);
+            }
+            busy = self.freed.wait_timeout(busy, Duration::from_millis(50)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        self.0.busy.lock().unwrap_or_else(|e| e.into_inner()).retain(|b| b != &self.1);
+        self.0.freed.notify_all();
+    }
+}
 
 /// A comic in RAR, 7-Zip, TAR or a compressed file: a file on disk (the caller spools it there
 /// first if it came over the network, see [`spool`](crate::spool)), unpacked a few pages at a
@@ -101,11 +144,14 @@ impl UnpackedComic {
         if present(&out) {
             return Ok(out);
         }
-        let _one_at_a_time = UNPACK.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = TURNS.take(&dir, cancel, PATIENCE)?;
         if present(&out) {
             return Ok(out);
         }
         fs::create_dir_all(&dir)?;
+        if fs4::available_space(&dir).map_err(|_| Error::NoSpace)? < ROOM {
+            return Err(Error::NoSpace);
+        }
         let mut want = Vec::new();
         for i in n..self.pages.len().min(n + READ_AHEAD) {
             let name = self.out_name(i);
@@ -135,4 +181,20 @@ pub fn unpacked_page_bytes(path: &Path) -> Result<Page> {
     let mut bytes = Vec::new();
     f.take(MAX_PAGE_ANSWER + 1).read_to_end(&mut bytes)?;
     Page::new(bytes)
+}
+
+#[cfg(test)]
+mod turn_tests {
+    use super::*;
+
+    #[test]
+    fn one_book_at_a_time_and_others_go_on() {
+        let (turns, cancel, soon) = (Turns::default(), Cancel::new(), Duration::from_millis(60));
+        let first = turns.take(Path::new("a"), &cancel, soon).unwrap();
+        assert_eq!(turns.take(Path::new("a"), &cancel, soon).err(), Some(Error::TimedOut));
+        let _other = turns.take(Path::new("b"), &cancel, soon).unwrap();
+        assert_eq!(turns.take(Path::new("c"), &cancel, soon).err(), Some(Error::TimedOut), "as many as may");
+        drop(first);
+        assert!(turns.take(Path::new("c"), &cancel, soon).is_ok());
+    }
 }

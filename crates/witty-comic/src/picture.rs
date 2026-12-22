@@ -118,8 +118,8 @@ impl Page {
         }
         match sniff_picture(&bytes) {
             // What a browser can't show is converted to JPEG: JPEG XL, TIFF, HEIC and JPEG 2000 are read here.
-            Some(p @ (Picture::Jxl | Picture::Tiff | Picture::Heic | Picture::Jp2)) => {
-                let jpeg = crate::convert::page_jpeg(p, &bytes)?;
+            Some(Picture::Jxl | Picture::Tiff | Picture::Heic | Picture::Jp2) => {
+                let jpeg = crate::convert::page_jpeg(&bytes)?;
                 if jpeg.len() as u64 > MAX_PAGE_ANSWER {
                     return Err(Error::PageTooBig);
                 }
@@ -129,4 +129,11 @@ impl Page {
             Some(p) => Ok(Page { bytes, content_type: p.content_type() }),
         }
     }
+}
+
+/// The width and height of a picture, from as much of its start as is given. None: it doesn't say there.
+pub fn picture_size(start: &[u8]) -> Option<(u32, u32)> {
+    let s = imagesize::blob_size(start).ok()?;
+    let side = |n: usize| u32::try_from(n).ok().filter(|&n| n > 0);
+    Some((side(s.width)?, side(s.height)?))
 }

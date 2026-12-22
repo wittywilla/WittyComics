@@ -18,11 +18,11 @@ library = ["dep:serde", "dep:serde_json"]
 store = ["library", "dep:rusqlite", "dep:witty-ink"]
 
 [dependencies]
-rusqlite = { version = "0.37", features = ["bundled"], optional = true }
+rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 # What every reader shares: notes, places and the file they are saved in. No server in it.
-witty-ink = { git = "https://github.com/wittywilla/WittyInk", rev = "88174ae5f6557ee1f3c6462cfdf225af481a9fba", optional = true }
+witty-ink = { git = "https://github.com/wittywilla/WittyInk", rev = "7930c5c95741c6b5b6ba1edd4a065c178f92a126", optional = true }
 # ZIP is read in place; only stored and deflate pages (what comics use).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tar = { version = "0.4", default-features = false }
@@ -30,11 +30,13 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # bzip2 0.6 uses the pure-Rust libbz2-rs-sys by default.
 bzip2 = "0.6"
 # XZ (and the LZMA that 7-Zip uses): pure Rust.
-lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz"] }
+lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz"] }
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
-sevenz-rust2 = { version = "0.28", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
+sevenz-rust2 = { version = "0.30", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
 # Pure-Rust RAR 1.3 to 7 reader; the writer, encryption, recovery and rayon are left off.
 rars = { version = "0.13", default-features = false }
+# The width and height of a picture from its first bytes (MIT).
+imagesize = "0.15"
 # DjVu, decoded in Rust (MIT).
 djvu-rs = "=1.0.0-rc.3"
 # Draws DjVu pages as JPEG, and converts JPEG XL, TIFF and poster pictures.
@@ -49,6 +51,11 @@ hayro-jpeg2000 = "0.6"
 sha1 = "0.11"
 crc32fast = "1"
 
+# What the worker holds, on every system (MIT or Apache-2.0).
+memory-stats = "1"
+# Room left on the disk, before unpacking (MIT or Apache-2.0).
+fs4 = "1"
+
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "process", "thread"] }
 
@@ -60,7 +67,7 @@ tempfile = "3"
 zune-jpegxl = "0.5"
 zune-core = "0.5"
 image = { version = "0.25", default-features = false, features = ["tiff", "png", "jpeg"] }
-lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz", "encoder"] }
+lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz", "encoder"] }
 
 # The worker entry: a module that can't call witty_comic::worker::run from its own main starts
 # this program instead.

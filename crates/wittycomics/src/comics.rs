@@ -23,7 +23,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use witty_comic::djvu::Djvu;
 pub use witty_comic::formats::{EXTENSIONS, FORMATS, is_comic_name};
-use witty_comic::{Cancel, Error as ComicError, Kind, Page, Runner, UnpackedComic, ZipComic};
+use witty_comic::{Cancel, Error as ComicError, Kind, Page, Runner, UnpackedComic, ZipComic, picture_size};
+
+/// The width and height of each page of a comic.
+pub type Sizes = Arc<Vec<(u32, u32)>>;
+
+/// How long opening a comic may spend measuring its pages.
+const SIZING: Duration = Duration::from_secs(20);
 
 /// How long what was learned about an item (its kind and key) is kept: the reader asks with every
 /// page, and the file is read again for its key after this.
@@ -78,6 +84,7 @@ pub struct Comics {
     runner: Runner,
     opened: Mutex<HashMap<String, (Instant, Arc<Opened>)>>,
     unpacked: Mutex<HashMap<String, UnpackedComic>>,
+    sizes: Mutex<HashMap<String, Sizes>>,
     djvu: Arc<Djvu>,
     /// One copy to the cache at a time: it is the disk's turn, and what is there is checked again
     /// once it comes.
@@ -121,8 +128,19 @@ impl Comics {
     /// Reads comics with the cache in `root` (none: only ZIP comics can be read) and archives
     /// decoded by `runner`.
     pub fn new(root: Option<PathBuf>, runner: Runner) -> Self {
+        if let Runner::Child { exe } = &runner {
+            witty_comic::convert::use_worker(exe.clone());
+        }
         let djvu = Arc::new(Djvu::new(runner.clone()));
-        Comics { root, runner, opened: Mutex::default(), unpacked: Mutex::default(), djvu, spooling: tokio::sync::Mutex::new(()) }
+        Comics {
+            root,
+            runner,
+            opened: Mutex::default(),
+            unpacked: Mutex::default(),
+            sizes: Mutex::default(),
+            djvu,
+            spooling: tokio::sync::Mutex::new(()),
+        }
     }
 
     fn root(&self) -> Result<&Path, Fail> {
@@ -237,6 +255,62 @@ impl Comics {
             Kind::Unknown => Err(Fail::from_comic(ComicError::Damaged)),
             _ => Ok(self.unpacked_comic(host, item, &o, &cancel).await?.pages().len()),
         }
+    }
+
+    /// The width and height of every page, for handwriting on them. None: a page doesn't say, or finding
+    /// out takes longer than a person waits for a book to open. What was found is kept.
+    pub async fn sizes(&self, host: &Arc<dyn Hosting>, item: &str) -> Option<Sizes> {
+        let o = self.open(host, item).await.ok()?;
+        if let Some(s) = lock(&self.sizes).get(&o.key) {
+            return Some(s.clone());
+        }
+        let cancel = Cancel::new();
+        let _abandoned = Abandoned(cancel.clone());
+        let until = Instant::now() + SIZING;
+        let found: Result<Option<Vec<(u32, u32)>>, Fail> = match o.kind {
+            Kind::Zip => {
+                let remote = Remote::new(host.clone(), item, o.file());
+                blocking(move || {
+                    let mut zip = ZipComic::open(remote)?;
+                    let mut all = Vec::new();
+                    for n in 0..zip.pages().len() {
+                        match zip.page_size(n)? {
+                            Some(size) if Instant::now() < until => all.push(size),
+                            _ => return Ok(None),
+                        }
+                    }
+                    Ok(Some(all))
+                })
+                .await
+            }
+            Kind::Djvu => {
+                let djvu = self.djvu.clone();
+                let path = self.spooled(host, item, &o, MAX_SPOOL).await.ok()?;
+                blocking(move || djvu.sizes(&path, &cancel).map(Some)).await
+            }
+            Kind::Unknown => return None,
+            _ => {
+                let comic = self.unpacked_comic(host, item, &o, &cancel).await.ok()?;
+                blocking(move || {
+                    let mut all = Vec::new();
+                    for n in 0..comic.pages().len() {
+                        match picture_size(&comic.page(n, &cancel)?.bytes) {
+                            Some(size) if Instant::now() < until => all.push(size),
+                            _ => return Ok(None),
+                        }
+                    }
+                    Ok(Some(all))
+                })
+                .await
+            }
+        };
+        let all: Sizes = Arc::new(found.ok()??);
+        let mut kept = lock(&self.sizes);
+        if kept.len() >= UNPACKED_MAX {
+            kept.clear();
+        }
+        kept.insert(o.key.clone(), all.clone());
+        Some(all)
     }
 
     /// Page `n` (counting from 0) as a picture and its content type.
