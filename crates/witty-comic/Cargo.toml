@@ -29,6 +29,10 @@ jpeg-encoder = "0.7"
 # Pure-Rust decoders: JPEG XL (with a colour manager, one thread), and the formats a poster may be made from.
 jxl-oxide = { version = "0.12", default-features = false, features = ["moxcms"] }
 image = { version = "0.25", default-features = false, features = ["tiff", "png", "jpeg", "gif", "webp", "bmp"] }
+# HEIC pages, and HEIC and AVIF posters: safe Rust, no libheif.
+heifer = { version = "1.9", default-features = false, features = ["heic", "avif"] }
+# JPEG 2000 pages and posters, with its colour profiles.
+hayro-jpeg2000 = "0.6"
 sha1 = "0.11"
 crc32fast = "1"
 

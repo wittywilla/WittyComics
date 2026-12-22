@@ -9,6 +9,7 @@
 mod common;
 
 use common::*;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 #[cfg(unix)]

@@ -18,11 +18,30 @@ pub(crate) fn ext_of(name: &str) -> &str {
 
 /// Whether a lower-cased name has the extension of a picture: the kinds that pages come in.
 pub fn comic_page_ext(low: &str) -> bool {
-    matches!(ext_of(low), ".jpg" | ".jpeg" | ".jfif" | ".png" | ".webp" | ".gif" | ".avif" | ".bmp" | ".jxl" | ".tif" | ".tiff" | ".heic")
+    matches!(
+        ext_of(low),
+        ".jpg"
+            | ".jpeg"
+            | ".jfif"
+            | ".png"
+            | ".webp"
+            | ".gif"
+            | ".avif"
+            | ".bmp"
+            | ".jxl"
+            | ".tif"
+            | ".tiff"
+            | ".heic"
+            | ".heif"
+            | ".jp2"
+            | ".j2k"
+            | ".j2c"
+            | ".jpf"
+    )
 }
 
 /// Whether a page's name is one of the kinds a browser shows as it is. Pages of other kinds
-/// (JPEG XL, TIFF, HEIC) are listed but this crate doesn't convert them.
+/// (JPEG XL, TIFF, HEIC, JPEG 2000) are converted (see `convert`).
 pub fn is_web_page(name: &str) -> bool {
     matches!(ext_of(&name.to_lowercase()), ".jpg" | ".jpeg" | ".jfif" | ".png" | ".webp" | ".gif" | ".avif" | ".bmp")
 }

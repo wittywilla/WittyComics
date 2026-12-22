@@ -85,12 +85,12 @@ async fn pages_a_browser_cant_show_are_converted_or_say_so() {
     )
     .encode(&mut x)
     .unwrap();
-    let heic = [0, 0, 0, 0x18, b'f', b't', b'y', b'p', b'h', b'e', b'i', b'c', 0, 0, 0, 0, b'm', b'i', b'f', b'1', b'h', b'e', b'i', b'c'];
+    let heic = include_bytes!("../../witty-comic/tests/pictures/halves.heic");
     let z = zip(&[
         ("1.jpg", &jpeg(1, 500)),
         ("2.jxl", &x),
         ("3.tif", tif.get_ref()),
-        ("4.heic", &heic),
+        ("4.heic", heic),
         ("5.png", &png(5, 500)),
         ("6.jxl", &noise(6, 500)),
     ]);
@@ -99,15 +99,13 @@ async fn pages_a_browser_cant_show_are_converted_or_say_so() {
     let (h, c) = (host(&s), comics(d.path()));
     // Every one is listed, so page numbers don't move.
     assert_eq!(c.info(&h, "7").await.unwrap(), 6);
-    for n in [1, 2] {
+    for n in [1, 2, 3] {
         let p = c.page(&h, "7", n).await.unwrap();
         assert_eq!(p.content_type, "image/jpeg", "page {n}");
     }
-    // What is not read, or not a picture, says so.
-    for n in [3, 5] {
-        let f = c.page(&h, "7", n).await.unwrap_err();
-        assert_eq!((f.status, f.code), (422, "picture"), "page {n}");
-    }
+    // What is not a picture says so.
+    let f = c.page(&h, "7", 5).await.unwrap_err();
+    assert_eq!((f.status, f.code), (422, "picture"));
     assert_eq!(c.page(&h, "7", 0).await.unwrap().content_type, "image/jpeg");
     assert_eq!(c.page(&h, "7", 4).await.unwrap().content_type, "image/png");
 }

@@ -23,8 +23,10 @@ pub enum Picture {
     Jxl,
     /// TIFF: read here, and shown as a JPEG.
     Tiff,
-    /// HEIC or HEIF: not read here yet (see the crate's notes).
+    /// HEIC or HEIF: read here, and shown as a JPEG.
     Heic,
+    /// JPEG 2000: read here, and shown as a JPEG.
+    Jp2,
 }
 
 impl Picture {
@@ -40,6 +42,7 @@ impl Picture {
             Picture::Jxl => "image/jxl",
             Picture::Tiff => "image/tiff",
             Picture::Heic => "image/heic",
+            Picture::Jp2 => "image/jp2",
         }
     }
 }
@@ -65,6 +68,8 @@ pub fn sniff_picture(b: &[u8]) -> Option<Picture> {
         Some(Picture::Tiff)
     } else if is_heic(b) {
         Some(Picture::Heic)
+    } else if b.starts_with(&[0, 0, 0, 0x0c, b'j', b'P', b' ', b' ', 0x0d, 0x0a, 0x87, 0x0a]) || b.starts_with(&[0xff, 0x4f, 0xff, 0x51]) {
+        Some(Picture::Jp2)
     } else {
         None
     }
@@ -99,7 +104,7 @@ fn is_avif(b: &[u8]) -> bool {
 /// A page: its bytes and the content type to send them with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
-    /// The picture's bytes, as they are in the comic (JPEG XL and TIFF pages are JPEG).
+    /// The picture's bytes, as they are in the comic (what a browser can't show is a JPEG).
     pub bytes: Vec<u8>,
     /// Its content type, from its bytes.
     pub content_type: &'static str,
@@ -112,15 +117,15 @@ impl Page {
             return Err(Error::PageTooBig);
         }
         match sniff_picture(&bytes) {
-            // What a browser can't show is converted to JPEG: JPEG XL and TIFF are read here.
-            Some(p @ (Picture::Jxl | Picture::Tiff)) => {
+            // What a browser can't show is converted to JPEG: JPEG XL, TIFF, HEIC and JPEG 2000 are read here.
+            Some(p @ (Picture::Jxl | Picture::Tiff | Picture::Heic | Picture::Jp2)) => {
                 let jpeg = crate::convert::page_jpeg(p, &bytes)?;
                 if jpeg.len() as u64 > MAX_PAGE_ANSWER {
                     return Err(Error::PageTooBig);
                 }
                 Ok(Page { bytes: jpeg, content_type: "image/jpeg" })
             }
-            Some(Picture::Heic) | None => Err(Error::Picture),
+            None => Err(Error::Picture),
             Some(p) => Ok(Page { bytes, content_type: p.content_type() }),
         }
     }

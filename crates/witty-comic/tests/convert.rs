@@ -102,11 +102,55 @@ fn a_page_with_too_many_pixels_is_refused_by_its_header() {
     assert_eq!(Page::new(t).unwrap_err(), Error::PageTooBig);
 }
 
+/// A 160 by 96 picture, red on the left and blue on the right, as other programs wrote it: HEIC by macOS,
+/// JPEG 2000 (a file and a bare codestream) by OpenJPEG, AVIF by ImageMagick.
+const HEIC: &[u8] = include_bytes!("pictures/halves.heic");
+const JP2: &[u8] = include_bytes!("pictures/halves.jp2");
+const J2K: &[u8] = include_bytes!("pictures/halves.j2k");
+const AVIF: &[u8] = include_bytes!("pictures/halves.avif");
+
+fn is_halves(jpeg: &[u8]) {
+    let img = decoded(jpeg);
+    assert_eq!(img.dimensions(), (160, 96));
+    let (l, r) = (img.get_pixel(20, 48), img.get_pixel(140, 48));
+    assert!(near(l, [200, 30, 30]) && near(r, [20, 40, 220]), "{l:?} {r:?}");
+}
+
 #[test]
-fn a_heic_page_is_known_but_not_read_here() {
-    let heic = [0, 0, 0, 0x18, b'f', b't', b'y', b'p', b'h', b'e', b'i', b'c', 0, 0, 0, 0, b'm', b'i', b'f', b'1', b'h', b'e', b'i', b'c'];
-    assert_eq!(sniff_picture(&heic).unwrap().content_type(), "image/heic");
-    assert_eq!(Page::new(heic.to_vec()).unwrap_err(), Error::Picture);
+fn heic_and_jpeg_2000_pages_come_out_as_jpeg_with_their_colours() {
+    for (bytes, kind) in [(HEIC, "image/heic"), (JP2, "image/jp2"), (J2K, "image/jp2")] {
+        assert_eq!(sniff_picture(bytes).unwrap().content_type(), kind);
+        let p = Page::new(bytes.to_vec()).unwrap();
+        assert_eq!(p.content_type, "image/jpeg");
+        is_halves(&p.bytes);
+    }
+}
+
+#[test]
+fn heic_jpeg_2000_and_avif_covers_make_posters() {
+    for bytes in [HEIC, JP2, J2K, AVIF] {
+        is_halves(&poster_jpeg(bytes, 600, 900).unwrap());
+        assert_eq!(decoded(&poster_jpeg(bytes, 80, 80).unwrap()).dimensions(), (80, 48));
+    }
+}
+
+#[test]
+fn a_cut_or_changed_heic_or_jpeg_2000_page_never_crashes() {
+    for good in [HEIC, JP2, J2K, AVIF] {
+        for cut in (12..good.len()).step_by(23) {
+            let _ = poster_jpeg(&good[..cut], 600, 900);
+        }
+        for (at, bits) in (12..good.len()).step_by(5).zip([0xff, 0x80, 0x01].into_iter().cycle()) {
+            let mut bad = good.to_vec();
+            bad[at] ^= bits;
+            let _ = poster_jpeg(&bad, 600, 900);
+        }
+    }
+    let mut huge = J2K.to_vec();
+    // The codestream's own size (Xsiz and Ysiz, after the marker, its length and capabilities).
+    huge[8..12].copy_from_slice(&60_000u32.to_be_bytes());
+    huge[12..16].copy_from_slice(&60_000u32.to_be_bytes());
+    assert!(Page::new(huge).is_err());
 }
 
 #[test]

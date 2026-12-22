@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-//! Pictures a browser can't show, made into ones it can: JPEG XL and TIFF pages become JPEG
-//! (pure-Rust decoders, with limits on size and memory), and any page can be made into a small
+//! Pictures a browser can't show, made into ones it can: JPEG XL, TIFF, HEIC and JPEG 2000
+//! pages become JPEG (pure-Rust decoders, with limits on size and memory), and any page can be made into a small
 //! JPEG for a poster. Alpha is laid over white; wide-gamut and grey images are converted to sRGB.
 
 use std::io::Cursor;
@@ -108,6 +108,28 @@ pub fn decode_jxl(bytes: &[u8]) -> Result<Raster> {
     flatten(w, h, channels, &samples)
 }
 
+/// A HEIC or AVIF picture as sRGB, turned upright and cropped as its file says.
+pub fn decode_heif(bytes: &[u8]) -> Result<Raster> {
+    let info = heifer::read_info(bytes).map_err(|_| Error::Damaged)?;
+    check_size(info.width, info.height)?;
+    // One thread: the tiles of a photo decoded side by side would each hold their own memory.
+    let options = heifer::Options::new().with_max_threads(1).with_max_pixels(MAX_PIXELS).with_fallback_to_coded_color(true);
+    let img = heifer::decode_srgb_rgba8(bytes, &options).map_err(|_| Error::Damaged)?;
+    check_size(img.width, img.height)?;
+    flatten(img.width, img.height, 4, &img.data)
+}
+
+/// A JPEG 2000 picture (a JP2 file or a bare codestream) as RGB, by its colour profile. It holds
+/// itself at several sizes: the smallest that still covers `want` by `want` is decoded.
+pub fn decode_jp2(bytes: &[u8], want: u32) -> Result<Raster> {
+    let mut settings = hayro_jpeg2000::DecodeSettings::default();
+    let whole = hayro_jpeg2000::Image::new(bytes, &settings).map_err(|_| Error::Damaged)?;
+    check_size(whole.width(), whole.height())?;
+    settings.target_resolution = Some((want.min(whole.width()), want.min(whole.height())));
+    let img = hayro_jpeg2000::Image::new(bytes, &settings).map_err(|_| Error::Damaged)?;
+    from_image(DynamicImage::from_decoder(img).map_err(|_| Error::Damaged)?)
+}
+
 /// JPEG bytes of a raster.
 pub fn to_jpeg(r: &Raster, quality: u8) -> Result<Vec<u8>> {
     check_size(r.width, r.height)?;
@@ -121,13 +143,15 @@ pub fn page_jpeg(kind: crate::Picture, bytes: &[u8]) -> Result<Vec<u8>> {
     let raster = match kind {
         crate::Picture::Jxl => decode_jxl(bytes)?,
         crate::Picture::Tiff => decode(bytes, ImageFormat::Tiff)?,
+        crate::Picture::Heic => decode_heif(bytes)?,
+        crate::Picture::Jp2 => decode_jp2(bytes, PAGE_LONG_SIDE)?,
         _ => return Err(Error::Picture),
     };
     to_jpeg(&fit(raster, PAGE_LONG_SIDE, PAGE_LONG_SIDE, image::imageops::FilterType::Triangle)?, PAGE_QUALITY)
 }
 
 /// A JPEG that fits in `max_width` by `max_height` (never larger than the picture), for a poster: from
-/// anything a page can be (JPEG, PNG, GIF, WebP, BMP, TIFF, JPEG XL). `None` when it can't be decoded.
+/// anything a page can be (JPEG, PNG, GIF, WebP, AVIF, BMP, TIFF, JPEG XL, HEIC, JPEG 2000). `None` when it can't be decoded.
 pub fn poster_jpeg(bytes: &[u8], max_width: u32, max_height: u32) -> Option<Vec<u8>> {
     let kind = crate::sniff_picture(bytes)?;
     let raster = match kind {
@@ -138,7 +162,8 @@ pub fn poster_jpeg(bytes: &[u8], max_width: u32, max_height: u32) -> Option<Vec<
         crate::Picture::WebP => decode(bytes, ImageFormat::WebP).ok()?,
         crate::Picture::Bmp => decode(bytes, ImageFormat::Bmp).ok()?,
         crate::Picture::Tiff => decode(bytes, ImageFormat::Tiff).ok()?,
-        crate::Picture::Avif | crate::Picture::Heic => return None,
+        crate::Picture::Avif | crate::Picture::Heic => decode_heif(bytes).ok()?,
+        crate::Picture::Jp2 => decode_jp2(bytes, max_width.max(max_height)).ok()?,
     };
     to_jpeg(&fit(raster, max_width, max_height, image::imageops::FilterType::Lanczos3).ok()?, POSTER_QUALITY).ok()
 }
