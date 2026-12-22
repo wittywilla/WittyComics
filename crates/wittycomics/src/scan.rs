@@ -160,7 +160,7 @@ mod tests {
             let i = id(p);
             assert!(i.claim && i.kind.as_deref() == Some("book") && i.title.is_none(), "{p}");
         }
-        for p in ["a/Book.epub", "b.pdf", "c.zip", "d.rar", "cbz", "x.cbz.txt", "a/b.part2.rar"] {
+        for p in ["a/Book.epub", "b.pdf", "c.zip", "d.rar", "cbz", "x.cbz.txt", "a/b.part2.rar", "movie.001", "a.zip.001", "a.7z.001"] {
             assert!(!id(p).claim, "{p}");
         }
     }

@@ -112,8 +112,8 @@
       "describe": true,
       "identify": true,
       "extensions": [
+        ".001",
         ".cb7",
-        ".cb7.001",
         ".cbr",
         ".cbt",
         ".cbz",
