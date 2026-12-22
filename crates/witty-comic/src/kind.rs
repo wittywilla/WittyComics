@@ -139,6 +139,14 @@ pub(crate) fn volume_number(name: &str) -> Option<(&str, u32)> {
     (low.ends_with(".7z") || low.ends_with(".cb7")).then_some((stem, digits.parse().ok()?))
 }
 
+/// The names the later parts of a split 7-Zip archive would have, when `name` is its first part
+/// (`name.cb7.001`), as many as are read; empty for anything else.
+pub fn later_volumes(name: &str) -> Vec<String> {
+    let Some((stem, 1)) = volume_number(name) else { return Vec::new() };
+    let width = name.len() - stem.len() - 1;
+    (2..=crate::MAX_VOLUMES).map(|n| format!("{stem}.{n:0width$}")).collect()
+}
+
 /// A later part of a split archive (`name.part2.rar` or `name.7z.002` and on): they are read
 /// through the first part, and aren't archives by themselves.
 pub fn is_later_volume(name: &str) -> bool {
