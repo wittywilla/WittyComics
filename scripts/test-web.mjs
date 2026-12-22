@@ -66,7 +66,7 @@ test('the reader claims, the scan claims and the code reads the same formats', (
   assert.deepEqual([...manifest.extends.scan.extensions].sort(), sent.sort())
   assert.deepEqual(manifest.extends.scan.libraryKinds, ['books'])
   assert.ok(manifest.extends.scan.identify && manifest.extends.scan.describe)
-  const kit = text('web/witty-reader.js')
+  const kit = text('web/app/own.js')
   assert.deepEqual(JSON.parse(/COMIC_FORMATS = (\[[^\]]*\])/.exec(kit)[1].replaceAll("'", '"')).sort(), [...formats].sort())
   // The check the module answers is the one it declares.
   assert.deepEqual(manifest.extends.checks.map((c) => c.id), ['djvu'])

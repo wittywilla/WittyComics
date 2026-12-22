@@ -91,7 +91,7 @@ pub async fn do_page(comics: &Comics, host: &Arc<dyn Hosting>, item: &str, n: &s
 
 /// GET /reader/{item}/annotations: `{annotations}`.
 pub fn do_annotations(state: &State, who: &Who, item: &str) -> Done {
-    Ok((200, json!({"annotations": state.db()?.annotations(who.id, item_id(item)?)?})))
+    Ok((200, json!({"annotations": state.db()?.annotations(&who.id, item_id(item)?)?})))
 }
 
 fn body<T: serde::de::DeserializeOwned>(b: &[u8]) -> Result<T, Fail> {
@@ -105,7 +105,7 @@ pub async fn do_add_annotation(state: &State, host: &Arc<dyn Hosting>, who: &Who
     let a: NewAnnotation = body(b)?;
     a.check()?;
     host.files(item).await?; // the server says no to an item the person may not see
-    Ok((201, json!({"annotation": state.db()?.add_annotation(who.id, item, &a)?})))
+    Ok((201, json!({"annotation": state.db()?.add_annotation(&who.id, item, &a)?})))
 }
 
 /// PUT /reader/{item}/annotations/{id} (the fields to change)
@@ -113,20 +113,20 @@ pub fn do_update_annotation(state: &State, who: &Who, item: &str, id: &str, b: &
     limit(b, MAX_ANNOTATION_BODY)?;
     let p: AnnotationPatch = body(b)?;
     p.check()?;
-    state.db()?.update_annotation(who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?, &p)?;
+    state.db()?.update_annotation(&who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?, &p)?;
     Ok((200, json!({})))
 }
 
 /// DELETE /reader/{item}/annotations/{id}
 pub fn do_remove_annotation(state: &State, who: &Who, item: &str, id: &str) -> Done {
-    state.db()?.delete_annotation(who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?)?;
+    state.db()?.delete_annotation(&who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?)?;
     Ok((200, json!({})))
 }
 
 /// GET /reader/settings: `{values}`: what the person kept here (the choices made for each comic) and, from WittyInk's
 /// `reader.ink` feature when it is installed, the study tools' choices. A comic has no dictionary, so there is no `define`.
 pub fn do_get_settings(state: &State, who: &Who, ink: Option<witty_ink::Values>) -> Done {
-    let mut values = match state.db()?.settings(who.id)? {
+    let mut values = match state.db()?.settings(&who.id)? {
         Some(t) => serde_json::from_str::<serde_json::Map<String, Value>>(&t).unwrap_or_default(),
         None => Default::default(),
     };
@@ -154,7 +154,7 @@ pub fn do_put_settings(state: &State, who: &Who, b: &[u8]) -> Result<SettingsPut
     if text.len() > MAX_SETTINGS {
         return Err(Fail::new(413, "COMICS413", format!("the reader settings are at most {} KB", MAX_SETTINGS >> 10)));
     }
-    state.db()?.put_settings(who.id, &text)?;
+    state.db()?.put_settings(&who.id, &text)?;
     Ok(SettingsPut { ink })
 }
 

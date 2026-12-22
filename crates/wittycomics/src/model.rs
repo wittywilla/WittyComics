@@ -98,8 +98,8 @@ impl IntoResponse for Fail {
 /// Who is asking, as the server said.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Who {
-    /// The account's number.
-    pub id: i64,
+    /// The account's id, as the server names it.
+    pub id: String,
     /// Its name.
     pub name: String,
 }
@@ -107,5 +107,5 @@ pub struct Who {
 /// Who is asking, from what the host said with the call.
 pub fn who(cx: &witty::Cx) -> Result<Who, Fail> {
     let p = cx.person().ok_or_else(|| Fail::new(401, "COMICS401", "sign in first"))?;
-    Ok(Who { id: p.id, name: p.name.clone() })
+    Ok(Who { id: p.id.clone(), name: p.name.clone() })
 }

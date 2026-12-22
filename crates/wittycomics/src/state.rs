@@ -110,7 +110,7 @@ impl State {
     /// item removed from its library.
     pub fn heard(&self, kind: &str, data: &Value) -> Result<(), Fail> {
         if kind == witty::events::USER_DELETED
-            && let Some(user) = data.get("user").and_then(Value::as_i64).filter(|&n| n > 0)
+            && let Some(user) = data.get("user").and_then(Value::as_str).filter(|u| !u.is_empty())
         {
             self.db()?.forget_user(user)?;
             tracing::info!(cat = "library", user, "an account's annotations and settings went with it");

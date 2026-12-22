@@ -18,6 +18,8 @@ use witty::{
 
 /// The kind of item a comic is, as the server's books library has it.
 pub const BOOK_KIND: &str = "book";
+/// What the server keeps a comic's archive as; a DjVu file is a book to it.
+pub const COMIC_KIND: &str = "comic";
 
 /// The last part of a path.
 fn last(path: &str) -> &str {

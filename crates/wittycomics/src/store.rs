@@ -74,7 +74,7 @@ impl From<Error> for Fail {
 
 const MIGRATIONS: &[&str] = &["CREATE TABLE IF NOT EXISTS annotations (
 	   id INTEGER PRIMARY KEY AUTOINCREMENT,
-	   user_id INTEGER NOT NULL,
+	   user_id TEXT NOT NULL,
 	   item_id TEXT NOT NULL,
 	   kind TEXT NOT NULL,
 	   chapter INTEGER NOT NULL DEFAULT 0,
@@ -89,7 +89,7 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE IF NOT EXISTS annotations (
 	 CREATE INDEX IF NOT EXISTS annotations_book ON annotations(user_id, item_id, chapter, pos);
 	 CREATE INDEX IF NOT EXISTS annotations_item ON annotations(item_id);
 	 CREATE TABLE IF NOT EXISTS reader_settings (
-	   user_id INTEGER PRIMARY KEY,
+	   user_id TEXT PRIMARY KEY,
 	   json TEXT NOT NULL);
 	 CREATE TABLE IF NOT EXISTS posters (
 	   item_id TEXT PRIMARY KEY,
@@ -290,14 +290,14 @@ impl Db {
     }
 
     /// A person's annotations in a comic, in the order of its pages.
-    pub fn annotations(&self, user: i64, item: &str) -> Result<Vec<Annotation>, Error> {
+    pub fn annotations(&self, user: &str, item: &str) -> Result<Vec<Annotation>, Error> {
         let c = self.c();
         let mut q = c.prepare(&format!("SELECT {COLS} FROM annotations WHERE user_id = ? AND item_id = ? ORDER BY chapter, pos, id"))?;
         Ok(q.query_map(params![user, item], annotation)?.collect::<Result<_, _>>()?)
     }
 
     /// Adds one, unless the person has [`MAX_ANNOTATIONS`] in this comic already.
-    pub fn add_annotation(&self, user: i64, item: &str, a: &NewAnnotation) -> Result<Annotation, Error> {
+    pub fn add_annotation(&self, user: &str, item: &str, a: &NewAnnotation) -> Result<Annotation, Error> {
         let c = self.c();
         let n: i64 =
             c.query_row("SELECT COUNT(*) FROM annotations WHERE user_id = ? AND item_id = ?", params![user, item], |r| r.get(0))?;
@@ -314,7 +314,7 @@ impl Db {
     }
 
     /// Changes what a patch names of one of the person's annotations in this comic.
-    pub fn update_annotation(&self, user: i64, item: &str, id: i64, p: &AnnotationPatch) -> Result<(), Error> {
+    pub fn update_annotation(&self, user: &str, item: &str, id: i64, p: &AnnotationPatch) -> Result<(), Error> {
         let n = self.c().execute(
             "UPDATE annotations SET
                chapter = COALESCE(?, chapter), pos = COALESCE(?, pos), quote = COALESCE(?, quote), prefix = COALESCE(?, prefix),
@@ -326,18 +326,18 @@ impl Db {
     }
 
     /// Removes one of the person's annotations in this comic.
-    pub fn delete_annotation(&self, user: i64, item: &str, id: i64) -> Result<(), Error> {
+    pub fn delete_annotation(&self, user: &str, item: &str, id: i64) -> Result<(), Error> {
         let n = self.c().execute("DELETE FROM annotations WHERE id = ? AND user_id = ? AND item_id = ?", params![id, user, item])?;
         if n == 0 { Err(Error::NotFound) } else { Ok(()) }
     }
 
     /// A person's reader settings, as the JSON text they were kept as.
-    pub fn settings(&self, user: i64) -> Result<Option<String>, Error> {
+    pub fn settings(&self, user: &str) -> Result<Option<String>, Error> {
         Ok(self.c().query_row("SELECT json FROM reader_settings WHERE user_id = ?", [user], |r| r.get(0)).optional()?)
     }
 
     /// Keeps a person's reader settings, replacing what was there.
-    pub fn put_settings(&self, user: i64, json: &str) -> Result<(), Error> {
+    pub fn put_settings(&self, user: &str, json: &str) -> Result<(), Error> {
         self.c().execute(
             "INSERT INTO reader_settings (user_id, json) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET json = excluded.json",
             params![user, json],
@@ -360,7 +360,7 @@ impl Db {
     }
 
     /// Everything kept about an account: its annotations and settings.
-    pub fn forget_user(&self, user: i64) -> Result<(), Error> {
+    pub fn forget_user(&self, user: &str) -> Result<(), Error> {
         self.c().execute("DELETE FROM annotations WHERE user_id = ?", [user])?;
         self.c().execute("DELETE FROM reader_settings WHERE user_id = ?", [user])?;
         Ok(())

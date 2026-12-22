@@ -22,7 +22,7 @@ fn state() -> State {
 }
 
 fn who(id: i64) -> Who {
-    Who { id, name: format!("person {id}") }
+    Who { id: id.to_string(), name: format!("person {id}") }
 }
 
 fn ok((status, v): (u16, Value)) -> (u16, Value) {
@@ -222,13 +222,13 @@ async fn a_person_may_keep_20000_annotations_in_a_comic_and_no_more() {
     let new = wittycomics::store::NewAnnotation { kind: "bookmark".into(), ..Default::default() };
     // Nineteen thousand nine hundred and ninety nine are there; the 20000th is the last the person may add.
     db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 19999) INSERT INTO annotations (user_id, item_id, kind, created) SELECT 1, '12', 'bookmark', 0 FROM n");
-    db.add_annotation(1, "12", &new).unwrap();
-    assert_eq!(db.annotations(1, "12").unwrap().len() as i64, wittycomics::store::MAX_ANNOTATIONS);
-    let e: Fail = db.add_annotation(1, "12", &new).unwrap_err().into();
+    db.add_annotation("1", "12", &new).unwrap();
+    assert_eq!(db.annotations("1", "12").unwrap().len() as i64, wittycomics::store::MAX_ANNOTATIONS);
+    let e: Fail = db.add_annotation("1", "12", &new).unwrap_err().into();
     assert_eq!((e.status, e.code), (409, "COMICS409"));
     // Another person, another comic: not affected.
-    db.add_annotation(2, "12", &new).unwrap();
-    db.add_annotation(1, "13", &new).unwrap();
+    db.add_annotation("2", "12", &new).unwrap();
+    db.add_annotation("1", "13", &new).unwrap();
 }
 
 #[test]
@@ -264,20 +264,20 @@ fn what_an_account_kept_goes_with_it_and_so_does_what_a_removed_item_had() {
     let st = state();
     let db = st.db().unwrap();
     let new = wittycomics::store::NewAnnotation { kind: "bookmark".into(), ..Default::default() };
-    for (u, i) in [(1, "a"), (1, "b"), (2, "a")] {
+    for (u, i) in [("1", "a"), ("1", "b"), ("2", "a")] {
         db.add_annotation(u, i, &new).unwrap();
     }
-    db.put_settings(1, "{}").unwrap();
-    db.put_settings(2, "{}").unwrap();
+    db.put_settings("1", "{}").unwrap();
+    db.put_settings("2", "{}").unwrap();
     db.put_poster_key("a", "k").unwrap();
-    st.heard("user.deleted", &json!({"user": 1})).unwrap();
+    st.heard("user.deleted", &json!({"user": "1"})).unwrap();
     assert_eq!((db.count("SELECT COUNT(*) FROM annotations"), db.count("SELECT COUNT(*) FROM reader_settings")), (1, 1));
     st.heard("library.item.removed", &json!({"item": "a"})).unwrap();
     assert_eq!((db.count("SELECT COUNT(*) FROM annotations"), db.count("SELECT COUNT(*) FROM posters")), (0, 0));
     // Events that name nothing, or something else, do nothing.
     for (k, d) in [
         ("user.deleted", json!({})),
-        ("user.deleted", json!({"user": 0})),
+        ("user.deleted", json!({"user": ""})),
         ("library.item.removed", json!({"item": ""})),
         ("library.item.added", json!({"item": "x"})),
     ] {
@@ -290,7 +290,7 @@ fn what_an_account_kept_goes_with_it_and_so_does_what_a_removed_item_had() {
 fn the_database_lives_in_the_data_folder_and_survives_a_backup_and_a_restore() {
     let dir = tempfile::tempdir().unwrap();
     let st = State::new(Some(dir.path().to_path_buf()));
-    st.db().unwrap().put_settings(1, r#"{"a":1}"#).unwrap();
+    st.db().unwrap().put_settings("1", r#"{"a":1}"#).unwrap();
     assert!(dir.path().join("db/comics.db").is_file(), "under db/, which a backup takes");
     st.flush().unwrap();
     // The copy of the file alone has what was kept: the log was written into it.
@@ -298,12 +298,12 @@ fn the_database_lives_in_the_data_folder_and_survives_a_backup_and_a_restore() {
     std::fs::create_dir_all(copy.path().join("db")).unwrap();
     std::fs::copy(dir.path().join("db/comics.db"), copy.path().join("db/comics.db")).unwrap();
     let other = State::new(Some(copy.path().to_path_buf()));
-    assert_eq!(other.db().unwrap().settings(1).unwrap().as_deref(), Some(r#"{"a":1}"#));
+    assert_eq!(other.db().unwrap().settings("1").unwrap().as_deref(), Some(r#"{"a":1}"#));
     // Quiet: no more writes; restore opens what is there now.
     st.quiesce().unwrap();
     assert_eq!(st.db().err().unwrap().status, 503);
     st.restore();
-    assert_eq!(st.db().unwrap().settings(1).unwrap().as_deref(), Some(r#"{"a":1}"#));
+    assert_eq!(st.db().unwrap().settings("1").unwrap().as_deref(), Some(r#"{"a":1}"#));
     // Uninstall keeps the folder, or removes all of it.
     st.uninstall(false).unwrap();
     assert!(dir.path().join("db").is_dir());

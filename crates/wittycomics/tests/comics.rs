@@ -254,7 +254,7 @@ async fn the_cover_is_the_first_page_or_the_one_comicinfo_names() {
 }
 
 fn describe_of(item: &str) -> Describe {
-    Describe { item: item.into(), library: "1".into(), kind: "book".into() }
+    Describe { item: item.into(), library: "1".into(), kind: "book".into(), path: "comic.cbz".into() }
 }
 
 #[tokio::test]

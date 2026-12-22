@@ -5,14 +5,15 @@ import '@wittywilla/wittyink/kit.css'
 import { HostContext, adaptHost } from '@wittywilla/wittyink'
 import { createRoot } from 'react-dom/client'
 import { connect } from '../witty.js'
-import { choicesOf, readerHost } from '../witty-reader.js'
+import { readerHost } from '../witty-reader.js'
 import ComicReader from './ComicReader'
+import { choicesOf, personSettings } from './own.js'
 
 const root = createRoot(document.getElementById('root')!)
 try {
   const witty = await connect()
   const host = await adaptHost(witty as never, (await readerHost(witty)) as never)
-  Object.assign(host, { choices: choicesOf(host.settings) })
+  Object.assign(host, { choices: choicesOf(host.settings), personSettings: await personSettings(witty) })
   document.title = host.book.title
   root.render(
     <HostContext.Provider value={host}>
