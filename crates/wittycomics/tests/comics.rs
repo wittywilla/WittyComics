@@ -284,14 +284,14 @@ async fn a_scan_is_told_what_comicinfo_says() {
     assert_eq!(one.fields["pages"], 2);
     // No ComicInfo.xml: a folder called manga says right to left; otherwise nothing is said.
     let two = scan::describe(&c, &h, &describe_of("2")).await.unwrap();
-    assert_eq!((two.title, two.fields["reading"].clone()), (None, serde_json::json!("rtl")));
+    assert_eq!((two.title.as_deref(), two.fields["reading"].clone()), (Some("Series 1"), serde_json::json!("rtl")));
     assert!(!scan::describe(&c, &h, &describe_of("3")).await.unwrap().fields.contains_key("reading"));
     // Other archives are read too: the file is copied and a child takes ComicInfo.xml out.
     let four = scan::describe(&c, &h, &describe_of("4")).await.unwrap();
     assert_eq!((four.title.as_deref(), four.fields["series"].clone()), (Some("Tarred 7"), serde_json::json!("Tarred")));
-    // A comic that can't be read still describes (with nothing): the scan goes on.
+    // A comic that can't be read still describes, by its name: the scan goes on.
     let five = scan::describe(&c, &h, &describe_of("5")).await.unwrap();
-    assert!(five.title.is_none() && five.fields.is_empty());
+    assert!(five.title.as_deref() == Some("Broken") && five.fields.is_empty());
     assert_eq!(scan::describe(&c, &h, &describe_of("missing")).await.unwrap_err().status, 404);
 }
 

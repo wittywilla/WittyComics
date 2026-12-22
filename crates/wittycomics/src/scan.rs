@@ -7,6 +7,7 @@
 
 use crate::comics::{Comics, is_comic_name};
 use crate::model::Fail;
+use crate::named;
 use crate::ranges::{Fut, Hosting};
 use crate::store::Db;
 use serde_json::json;
@@ -33,8 +34,7 @@ pub fn identify(r: &Identify) -> Identified {
     if !is_comic_name(name) || witty_comic::is_later_volume(name) {
         return Identified::default();
     }
-    // No title: the server's own reading of the name (series, number, year) stands unless the
-    // comic says better in describe.
+    // No title here: describe gives it, from ComicInfo.xml or else the file's name.
     // The later parts of a split comic belong to the first. The host leaves out the names no file has.
     let folder = &r.path[..r.path.len() - name.len()];
     let files = witty_comic::later_volumes(name).into_iter().map(|n| format!("{folder}{n}")).collect();
@@ -48,7 +48,8 @@ fn in_manga_folder(path: &str) -> bool {
     parts.iter().any(|p| p.eq_ignore_ascii_case("manga"))
 }
 
-/// What a comic says about itself: its ComicInfo.xml, and where it is kept.
+/// What a comic says about itself: its ComicInfo.xml, and where it says nothing of its series, its file's name and
+/// where it is kept.
 pub async fn describe(comics: &Comics, host: &Arc<dyn Hosting>, r: &Describe) -> Result<Described, Fail> {
     let files = host.files(&r.item).await?;
     let manga = files.first().is_some_and(|f| in_manga_folder(&f.path) || in_manga_folder(&f.name));
@@ -61,6 +62,17 @@ pub async fn describe(comics: &Comics, host: &Arc<dyn Hosting>, r: &Describe) ->
         }
     };
     let mut fields = info.fields();
+    let path = files.first().map_or(r.path.as_str(), |f| if f.path.is_empty() { &f.name } else { &f.path });
+    let name = named::parse(path);
+    // The name's number is one of the name's series: it says nothing beside another.
+    if info.series.is_empty() {
+        for (field, value) in [("series", &name.series), ("number", &name.number), ("volume", &name.volume)] {
+            if !value.is_empty() && !fields.contains_key(field) {
+                fields.insert(field.into(), json!(value));
+            }
+        }
+    }
+    let title = info.display_title().or(Some(name.title).filter(|t| !t.is_empty()));
     if !fields.contains_key("reading") && manga {
         fields.insert("reading".into(), json!("rtl"));
     }
@@ -71,7 +83,7 @@ pub async fn describe(comics: &Comics, host: &Arc<dyn Hosting>, r: &Describe) ->
     {
         fields.insert("pages".into(), json!(pages));
     }
-    Ok(Described { title: info.display_title(), year: info.year, fields: fields.into_iter().collect() })
+    Ok(Described { title, year: info.year.or(name.year), fields: fields.into_iter().collect() })
 }
 
 /// What setting a poster came to.

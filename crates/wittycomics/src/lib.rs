@@ -3,18 +3,27 @@
 
 //! What WittyComics does for WittyMediaServer (module API 7), apart from starting: reading comics
 //! for the reader view ([`comics`], over the host's ranged reads in [`ranges`]), what the scan asks
-//! of it ([`scan`], [`comicinfo`]), and what each person keeps ([`store`], [`state`], [`routes`]).
+//! of it ([`scan`], [`comicinfo`], [`named`]), what each person keeps ([`store`], [`places`], [`state`],
+//! [`routes`]), and the pages of the bookshelf ([`shelf`], [`sources`]).
 //! The program that wires them to the SDK is `main.rs`, which is also the child that reads hostile
 //! archives.
 
 pub mod comicinfo;
 pub mod comics;
+pub mod export;
 pub mod model;
+pub mod named;
+pub mod places;
 pub mod ranges;
 pub mod routes;
 pub mod scan;
+pub mod shelf;
+#[cfg(test)]
+mod shelf_tests;
+pub mod sources;
 pub mod state;
 pub mod store;
+pub mod this;
 
 /// Where the module keeps what it can make again (spooled and unpacked comics), in its data
 /// folder, outside `db/` and `files/`, which are what a backup takes.
