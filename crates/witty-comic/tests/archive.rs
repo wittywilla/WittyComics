@@ -289,3 +289,42 @@ fn fuzz_list_file() {
         }
     }
 }
+
+/// The parts of a split 7-Zip archive are one archive: listed and unpacked through the first, with
+/// a clear answer when one isn't there. The fixtures are real 7-Zip volumes.
+#[test]
+fn split_7z_volumes_read_as_one_archive() {
+    let l = list_path(&fixture("split7.7z.001"), 0).unwrap();
+    assert_eq!(l.entries.len(), 1);
+    let out = tmp();
+    let want = Want { name: l.entries[0].name.clone(), out: "game".into() };
+    let got = unpack_path(&fixture("split7.7z.001"), out.path(), &[want], 16 << 20).unwrap();
+    assert_eq!(Some(got[0].size), l.entries[0].size);
+
+    assert_eq!(entry_names(&list_path(&fixture("book.cb7.001"), 0).unwrap()), ["page1.png", "page2.png", "page3.png"]);
+    let parts = ["book.cb7.001", "book.cb7.002", "book.cb7.003"];
+    // Without the last part, without one in the middle, and from a later part.
+    for (keep, open) in [(vec![0, 1], 0), (vec![0, 2], 0), (vec![0], 0), (vec![1, 2], 1)] {
+        let d = tmp();
+        for i in keep {
+            std::fs::copy(fixture(parts[i]), d.path().join(parts[i])).unwrap();
+        }
+        let first = d.path().join(parts[open]);
+        let got = list_path(&first, 0);
+        if open == 0 {
+            assert_eq!(got.unwrap_err(), Error::MissingPart);
+        } else {
+            assert!(got.is_err(), "a later part is no archive by itself");
+        }
+    }
+    // More parts than are ever taken.
+    let d = tmp();
+    for n in 1..=witty_comic::MAX_VOLUMES + 1 {
+        std::fs::copy(fixture("book.cb7.001"), d.path().join(format!("many.cb7.{n:03}"))).unwrap();
+    }
+    assert_eq!(list_path(&d.path().join("many.cb7.001"), 0).unwrap_err(), Error::TooMany);
+    assert_eq!(Error::from_code(Error::MissingPart.code()), Error::MissingPart);
+    assert!(witty_comic::is_later_volume("Book.cb7.002") && witty_comic::is_later_volume("Book.7z.010"));
+    assert!(!witty_comic::is_later_volume("Book.cb7.001") && !witty_comic::is_later_volume("Book.cbz.002"));
+    assert_eq!(witty_comic::base_name("Book.cb7.001"), "Book");
+}

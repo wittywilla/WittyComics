@@ -45,6 +45,7 @@ pub const SNIFF_LEN: usize = 512;
 const SUFFIXES: &[(&str, Kind)] = &[
     (".7z", Kind::SevenZ),
     (".7z.001", Kind::SevenZ),
+    (".cb7.001", Kind::SevenZ),
     (".zip", Kind::Zip),
     (".rar", Kind::Rar),
     (".tar", Kind::Tar),
@@ -127,9 +128,23 @@ fn match_suffix(name: &str) -> (Kind, usize) {
     best
 }
 
-/// A later part of a split RAR (`name.part2.rar` and on): they are read through the first part,
-/// and aren't archives by themselves.
+/// The number of a split 7-Zip volume (`name.7z.001`, `name.cb7.002`), and what its name is
+/// without the number.
+pub(crate) fn volume_number(name: &str) -> Option<(&str, u32)> {
+    let (stem, digits) = name.rsplit_once('.')?;
+    if !(3..=6).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let low = stem.to_ascii_lowercase();
+    (low.ends_with(".7z") || low.ends_with(".cb7")).then_some((stem, digits.parse().ok()?))
+}
+
+/// A later part of a split archive (`name.part2.rar` or `name.7z.002` and on): they are read
+/// through the first part, and aren't archives by themselves.
 pub fn is_later_volume(name: &str) -> bool {
+    if let Some((_, n)) = volume_number(name) {
+        return n > 1;
+    }
     let n = name.to_lowercase();
     let Some(stem) = n.strip_suffix(".rar") else { return false };
     let Some(at) = stem.rfind(".part") else { return false };

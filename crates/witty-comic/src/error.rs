@@ -19,6 +19,8 @@ pub enum Error {
     TooMany,
     /// The archive is damaged or isn't the kind of file its name says.
     Damaged,
+    /// A part of a split archive isn't there.
+    MissingPart,
     /// The archive uses a kind of compression this crate can't read.
     Method,
     /// There isn't enough free disk space to unpack.
@@ -58,6 +60,7 @@ impl Error {
             Error::TooBig => "toobig",
             Error::TooMany => "toomany",
             Error::Damaged | Error::WorkerGone => "damaged",
+            Error::MissingPart => "missingpart",
             Error::Method => "method",
             Error::NoSpace => "nospace",
             Error::Unavailable => "unavailable",
@@ -73,12 +76,13 @@ impl Error {
     /// The error a code stands for. Unknown words are [`Error::Unavailable`]: what comes from
     /// a child is never trusted.
     pub fn from_code(code: &str) -> Error {
-        const ALL: [Error; 14] = [
+        const ALL: [Error; 15] = [
             Error::Encrypted,
             Error::Unsafe,
             Error::TooBig,
             Error::TooMany,
             Error::Damaged,
+            Error::MissingPart,
             Error::Method,
             Error::NoSpace,
             Error::Unavailable,
@@ -119,6 +123,7 @@ impl fmt::Display for Error {
             Error::TooMany => "This archive holds too many files to be read, so it was refused.",
             Error::Damaged => "This archive is damaged or isn't the kind of file its name says.",
             Error::WorkerGone => "This archive is damaged or isn't the kind of file its name says (its reader stopped).",
+            Error::MissingPart => "A part of this split archive is missing, so it can't be opened.",
             Error::Method => "This archive uses a kind of compression that can't be read here.",
             Error::NoSpace => "There isn't enough free disk space to unpack this.",
             Error::Unavailable => "This archive couldn't be read.",

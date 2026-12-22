@@ -56,7 +56,7 @@ test('witty.json declares the view the build makes, and the page holds nothing a
 test('the reader claims, the scan claims and the code reads the same formats', () => {
   const rust = text('crates/wittycomics/src/comics.rs')
   const formats = /FORMATS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\w+)"/g).map((s) => s.slice(1, -1))
-  const exts = /EXTENSIONS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\.\w+)"/g).map((s) => s.slice(1, -1))
+  const exts = /EXTENSIONS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\.[\w.]+)"/g).map((s) => s.slice(1, -1))
   const reader = manifest.extends.readers
   assert.equal(reader.length, 1)
   assert.deepEqual([...reader[0].formats].sort(), [...formats].sort())

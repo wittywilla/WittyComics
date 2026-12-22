@@ -113,6 +113,7 @@
       "identify": true,
       "extensions": [
         ".cb7",
+        ".cb7.001",
         ".cbr",
         ".cbt",
         ".cbz",

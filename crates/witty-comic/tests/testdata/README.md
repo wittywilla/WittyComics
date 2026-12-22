@@ -26,4 +26,5 @@ rar a -ol link.rar .
 7z a -v100k -mx=0 split7.7z .                # split7.7z.001 and on
 tar -cjf cart.tar.bz2 Game.sfc
 bzip2 -c Game.sfc > single.sfc.bz2
+7z a -mx=0 -v4k book.cb7 page1.png page2.png page3.png   # book.cb7.001 to .003; each page a PNG signature, then noise
 ```
