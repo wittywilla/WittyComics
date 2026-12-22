@@ -10,3 +10,6 @@ This software is licensed under the GNU Affero General Public License v3.0
 or (at your option) any later version: see LICENSE. If you redistribute it or
 build on it, please keep the attribution notices in this NOTICE file - in a
 NOTICE file, in documentation, or in an "About" display.
+
+DjVu books are decoded by djvu-rs (https://github.com/matyushkin/djvu-rs), used under the MIT licence.
+No part of DjVuLibre is included.

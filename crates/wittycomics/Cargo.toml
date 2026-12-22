@@ -1,0 +1,35 @@
+[package]
+name = "wittycomics"
+description = "WittyComics, a module for WittyMediaServer: reads comics for the reader view, and tells the server's scan what a comic says about itself."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sha1 = "0.11"
+tokio = { version = "1", features = ["macros", "rt", "sync"] }
+tracing = "0.1"
+witty = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "34772969b8f5627f186ce9a20e5abcaf39593c90" }
+witty-comic = { path = "../witty-comic", features = ["store"] }
+witty-ink = { git = "https://github.com/wittywilla/WittyInk", rev = "88174ae5f6557ee1f3c6462cfdf225af481a9fba" }
+
+[dev-dependencies]
+tempfile = "3"
+image = { version = "0.25", default-features = false, features = ["tiff", "png", "jpeg"] }
+zune-jpegxl = "0.5"
+zune-core = "0.5"
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
+
+[lints]
+workspace = true

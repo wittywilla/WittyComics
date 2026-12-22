@@ -1,0 +1,198 @@
+{
+  "$schema": "https://schemas.wittymediaserver.com/module/7/manifest.json",
+  "id": "wittycomics",
+  "name": "WittyComics",
+  "version": "0.6.0-alpha",
+  "publisher": "wittywilla",
+  "license": "AGPL-3.0-or-later",
+  "repo": "wittywilla/WittyComics",
+  "status": "beta",
+  "api": "7",
+  "server": ">=0.10.0-alpha <0.11.0",
+  "summary": "Comics and manga: pages, spreads, vertical strips, either reading direction.",
+  "description": "docs/description.md",
+  "categories": [
+    "books"
+  ],
+  "permissions": [
+    {
+      "capability": "data",
+      "why": "Keeps each person's annotations and reader settings in a database of its own, and the comics it takes apart for a while in a cache."
+    },
+    {
+      "capability": "features.use",
+      "why": "Asks WittyInk, when it is installed, for the handwriting and highlight choices a person has made, so one setting covers every reader.",
+      "features": [
+        "reader.ink"
+      ]
+    },
+    {
+      "capability": "history.read",
+      "optional": true,
+      "why": "Shows on the shelf which comics a person has begun or finished in another reader or app. Without it, the shelf knows only what was read here."
+    },
+    {
+      "capability": "history.write",
+      "optional": true,
+      "why": "Marks a comic as finished or not read in the server's own history when a person says so on the shelf."
+    },
+    {
+      "capability": "library.read",
+      "why": "Lists the files of a comic for the person who opens it, so a comic is read only by people who may see it."
+    },
+    {
+      "capability": "library.write",
+      "why": "Sets the poster of a comic from its first page. It changes nothing else."
+    },
+    {
+      "capability": "media.read",
+      "why": "Reads a comic's file, a few bytes at a time, to count its pages and give each page to the reader."
+    },
+    {
+      "capability": "programs",
+      "why": "Starts its own program to read RAR, 7-Zip, TAR and DjVu files apart from the rest of the module, so a damaged one can't bring it down.",
+      "programs": [
+        "main"
+      ],
+      "programLimits": {
+        "main": {
+          "memory": "512MB",
+          "cpu": 1
+        }
+      }
+    },
+    {
+      "capability": "features.provide",
+      "features": [
+        "notes.comic"
+      ],
+      "why": "Gives WittyInk a person's own notes in comics when that person opens the page of all their notes, saves them or brings them back from a file."
+    }
+  ],
+  "processes": {
+    "main": {
+      "run": "on-demand",
+      "idleStop": "2m",
+      "limits": {
+        "memory": "512MB",
+        "reason": "Decoding a large page whole",
+        "cpu": 0.5
+      }
+    }
+  },
+  "build": {
+    "main": {
+      "kind": "rust",
+      "main": "wittycomics"
+    }
+  },
+  "routes": "api.json",
+  "settings": "settings.json",
+  "ui": {
+    "documents": [
+      "screens.json"
+    ]
+  },
+  "settingsPages": [
+    {
+      "id": "comics",
+      "title": "Comics",
+      "keywords": [
+        "comics",
+        "manga",
+        "reader",
+        "djvu",
+        "webtoon"
+      ]
+    }
+  ],
+  "extends": {
+    "readers": [
+      {
+        "formats": [
+          "cbz",
+          "cbr",
+          "cb7",
+          "cbt",
+          "djvu"
+        ],
+        "view": "read",
+        "book": true
+      }
+    ],
+    "scan": {
+      "libraryKinds": [
+        "books"
+      ],
+      "process": "main",
+      "describe": true,
+      "identify": true,
+      "extensions": [
+        ".001",
+        ".cb7",
+        ".cbr",
+        ".cbt",
+        ".cbz",
+        ".djv",
+        ".djvu"
+      ]
+    }
+  },
+  "events": {
+    "subscribe": [
+      {
+        "type": "user.deleted",
+        "wake": true
+      },
+      {
+        "type": "library.item.removed",
+        "wake": true
+      },
+      {
+        "type": "library.item.added",
+        "wake": true,
+        "kinds": [
+          "book",
+          "comic"
+        ]
+      },
+      {
+        "type": "library.item.changed",
+        "wake": true,
+        "kinds": [
+          "book",
+          "comic"
+        ]
+      }
+    ]
+  },
+  "data": {
+    "format": 1,
+    "backup": "settings",
+    "uninstall": "ask",
+    "personal": true
+  },
+  "views": {
+    "read": {
+      "root": "web/dist/read",
+      "title": "Comics",
+      "fallback": false
+    }
+  },
+  "uses": [
+    {
+      "name": "reader.ink",
+      "range": ">=1.0.0 <2.0.0",
+      "optional": true
+    }
+  ],
+  "provides": [
+    {
+      "name": "notes.comic",
+      "version": "1.0.0",
+      "contract": "schemas/notes.comic.json",
+      "process": "main",
+      "label": "Your notes in comics"
+    }
+  ]
+}

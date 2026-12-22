@@ -1,27 +1,24 @@
 {
   "name": "@wittywilla/wittycomics",
-  "version": "0.5.0",
-  "description": "A comic and manga reader: single pages, spreads or a vertical strip, in either reading direction.",
+  "version": "0.6.0-alpha",
+  "description": "The reader view of WittyComics: single pages, spreads or a vertical strip, in either reading direction, as a view of module API 7.",
   "license": "AGPL-3.0-or-later",
   "author": "WittyWilla (https://github.com/wittywilla)",
   "type": "module",
-  "main": "./index.ts",
-  "exports": {
-    ".": "./index.ts",
-    "./*.css": "./*.css"
-  },
   "scripts": {
-    "build:bundle": "node ${WITTYMODULE:-../WittyModule}/kit/web/build-bundle.mjs .",
-    "test": "node sdui/kit/write-sdui.mjs --check sdui.json && node --experimental-strip-types --test scripts/test-web.mjs stripKeys.test.mjs"
+    "build": "node scripts/build.mjs",
+    "pretest": "npm run build",
+    "test": "node --experimental-strip-types --test scripts/test-web.mjs web/app/stripKeys.test.mjs web/app/prefs.test.mjs web/app/reader-kit.test.mjs web/app/layout.test.mjs",
+    "browser": "node scripts/browser.mjs"
   },
   "repository": "github:wittywilla/WittyComics",
-  "peerDependencies": {
-    "react": ">=18"
-  },
-  "dependencies": {
-    "@wittywilla/wittyink": "github:wittywilla/WittyInk#v0.5.0"
-  },
   "devDependencies": {
-    "vite": "^8.3.5"
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "dependencies": {
+    "@wittywilla/wittyink": "git+https://github.com/wittywilla/WittyInk.git#88174ae5f6557ee1f3c6462cfdf225af481a9fba",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   }
 }

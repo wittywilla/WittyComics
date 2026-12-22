@@ -1,0 +1,24 @@
+# What the reader keeps
+
+One SQLite database, `db/comics.db`, in a folder the program names (`witty_comic::store`). A server
+names the module's data folder; an app names its own. People and comics are ids of the program's own,
+kept as text. In an app with no server there is one person.
+
+| Table | One row for | Columns |
+|---|---|---|
+| `annotations` | a bookmark, highlight or piece of handwriting | `id`, `user_id`, `item_id`, `kind` (`bookmark`, `highlight`, `ink`), `chapter` (the page, from 0), `pos`, `quote`, `prefix`, `suffix`, `color`, `note`, `data` (handwriting, as the reader writes it), `created` (Unix milliseconds) |
+| `places` | how far a person is in a comic | `user_id`, `item_id`, `position` (page plus how far into it), `total`, `done`, `at` (Unix seconds) |
+| `reader_settings` | a person's reader settings | `user_id`, `json` (one JSON object) |
+| `posters` | a comic whose poster was made | `item_id`, `key` (names the file it was made from) |
+| `schema` | the version of the above | `version` |
+
+## Taking it elsewhere
+
+Notes and places move as WittyInk's file of notes (`docs/FORMAT.md` of WittyInk): `GET` and `POST
+/reader/{item}/notes.json` for one book, and the shared feature `notes.comic` for WittyInk's page of all notes.
+
+`exportKept` (`GET /kept`) and `importKept` (`POST /kept`) carry the same notes as the module's part of a
+`witty-kept` document (the SDK's docs/APP.md): `{"items": {"<item id>": {"bookmarks": [], "notes": [], "reading": {}}}}`.
+Each entry is a note of the file of notes with a text `id` (a sum of its kind, place, quote and stroke) and `at`
+(when it was made, RFC 3339); `reading` is the file's `place`. A note that is there already stays as it is, a place
+is taken only when it is newer, and items the person may not open are left out.
