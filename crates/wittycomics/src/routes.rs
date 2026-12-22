@@ -3,14 +3,17 @@
 
 //! The module's routes (`api.json`). The four the host reads a book with (`readerInfo`,
 //! `readerPage`, `readerChapter`, `readerSearch`) are for the host alone; the rest are for the person
-//! reading: their annotations in a comic, and their reader settings.
+//! reading: their annotations and their place in a comic, and their reader settings.
 //! The server passes them on at /api/v2/modules/wittycomics/..., once it has checked who asks.
 
 use crate::comics::Comics;
 use crate::model::{Fail, Who, who};
+use crate::places::Place;
 use crate::ranges::{ClientHost, Hosting};
+use crate::sources::Shelves;
 use crate::state::State;
 use crate::store::{AnnotationPatch, MAX_SETTINGS, NewAnnotation};
+use crate::{export, this};
 use bytes::Bytes;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -30,6 +33,9 @@ pub const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/reader/{item}/annotations", "addAnnotation"),
     ("PUT", "/reader/{item}/annotations/{id}", "updateAnnotation"),
     ("DELETE", "/reader/{item}/annotations/{id}", "removeAnnotation"),
+    ("GET", "/reader/{item}/notes.md", "exportNotes"),
+    ("GET", "/reader/{item}/place", "getPlace"),
+    ("PUT", "/reader/{item}/place", "putPlace"),
     ("GET", "/reader/settings", "getReaderSettings"),
     ("PUT", "/reader/settings", "putReaderSettings"),
 ];
@@ -45,6 +51,8 @@ pub struct App {
     pub state: State,
     /// Reading comics.
     pub comics: Comics,
+    /// The bookshelves people have open.
+    pub shelves: Shelves,
 }
 
 /// An answer in JSON that nobody keeps.
@@ -120,6 +128,31 @@ pub fn do_update_annotation(state: &State, who: &Who, item: &str, id: &str, b: &
 /// DELETE /reader/{item}/annotations/{id}
 pub fn do_remove_annotation(state: &State, who: &Who, item: &str, id: &str) -> Done {
     state.db()?.delete_annotation(&who.id, item_id(item)?, id.parse().map_err(|_| Fail::not_found())?)?;
+    Ok((200, json!({})))
+}
+
+/// The notes of a person as a Markdown file: its name, and its text.
+pub fn do_export(state: &State, who: &Who, item: &str, title: &str, by: &str) -> Result<(String, String), Fail> {
+    let marks = this::marks(state, &who.id, item_id(item)?)?;
+    Ok((export::file_name(title), export::markdown(title, by, &marks, this::chapter_words)))
+}
+
+/// GET /reader/{item}/place: `{place}`, where the person is in the comic.
+pub async fn do_get_place(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str) -> Done {
+    let item = item_id(item)?;
+    host.files(item).await?;
+    Ok((200, json!({"place": state.db()?.place(&who.id, item)?})))
+}
+
+/// PUT /reader/{item}/place: the reader keeps where the person is, in a comic they may see.
+pub async fn do_put_place(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str, b: &[u8]) -> Done {
+    let item = item_id(item)?;
+    let place: Place = body(b)?;
+    if !place.fits() {
+        return Err(Fail::bad("that isn't a place in a comic"));
+    }
+    host.files(item).await?;
+    state.db()?.put_place(&who.id, item, &place)?;
     Ok((200, json!({})))
 }
 
@@ -209,6 +242,31 @@ async fn remove_annotation(witty::web::State(app): AppState, cx: Cx, Path((item,
     done(do_remove_annotation(&app.state, &who(&cx)?, &item, &id))
 }
 
+async fn export_notes(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>) -> Result<Response, Fail> {
+    let me = who(&cx)?;
+    // Only of a comic the person may see; its title is the host's.
+    let it = cx.host().get_item(item_id(&item)?, &witty::host::GetItemParams::default()).await.map_err(|p| Fail::from_host(&p))?;
+    let book = crate::shelf::Book::of(&it);
+    let (name, text) = do_export(&app.state, &me, &item, &book.title, &book.by())?;
+    let ascii: String = name.chars().map(|c| if c.is_ascii_graphic() && !matches!(c, '"' | '\\') || c == ' ' { c } else { '_' }).collect();
+    let as_file = format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{}", crate::sources::escape(&name));
+    let h = [
+        (header::CONTENT_TYPE, "text/markdown; charset=utf-8".to_owned()),
+        (header::CONTENT_DISPOSITION, as_file),
+        (header::CACHE_CONTROL, "no-store".to_owned()),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+    ];
+    Ok((StatusCode::OK, h, text).into_response())
+}
+
+async fn get_place(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>) -> Result<Response, Fail> {
+    done(do_get_place(&app.state, &ClientHost::person(&cx), &who(&cx)?, &item).await)
+}
+
+async fn put_place(witty::web::State(app): AppState, cx: Cx, Path(item): Path<String>, b: Bytes) -> Result<Response, Fail> {
+    done(do_put_place(&app.state, &ClientHost::person(&cx), &who(&cx)?, &item, &b).await)
+}
+
 async fn get_settings(witty::web::State(app): AppState, cx: Cx) -> Result<Response, Fail> {
     let me = who(&cx)?;
     done(do_get_settings(&app.state, &me, witty_ink::fetch(cx.host()).await))
@@ -233,6 +291,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/reader/{item}/search", get(reader_search))
         .route("/reader/{item}/annotations", get(list_annotations).post(add_annotation))
         .route("/reader/{item}/annotations/{id}", put(update_annotation).delete(remove_annotation))
+        .route("/reader/{item}/notes.md", get(export_notes))
+        .route("/reader/{item}/place", get(get_place).put(put_place))
         .route("/reader/settings", get(get_settings).put(put_settings))
         .with_state(app)
 }

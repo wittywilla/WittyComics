@@ -72,7 +72,8 @@ impl From<Error> for Fail {
     }
 }
 
-const MIGRATIONS: &[&str] = &["CREATE TABLE IF NOT EXISTS annotations (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE IF NOT EXISTS annotations (
 	   id INTEGER PRIMARY KEY AUTOINCREMENT,
 	   user_id TEXT NOT NULL,
 	   item_id TEXT NOT NULL,
@@ -93,7 +94,9 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE IF NOT EXISTS annotations (
 	   json TEXT NOT NULL);
 	 CREATE TABLE IF NOT EXISTS posters (
 	   item_id TEXT PRIMARY KEY,
-	   key TEXT NOT NULL);"];
+	   key TEXT NOT NULL);",
+    crate::places::TABLE,
+];
 
 /// An annotation as the reader's kit has it (WittyInk's `Ann`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -265,8 +268,13 @@ impl Db {
         Ok(db)
     }
 
-    fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
+    pub(crate) fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Now, in Unix seconds.
+    pub(crate) fn seconds(&self) -> i64 {
+        (self.now)() / 1000
     }
 
     fn migrate(&self) -> Result<(), Error> {
@@ -359,10 +367,11 @@ impl Db {
         Ok(())
     }
 
-    /// Everything kept about an account: its annotations and settings.
+    /// Everything kept about an account: its annotations, places and settings.
     pub fn forget_user(&self, user: &str) -> Result<(), Error> {
         self.c().execute("DELETE FROM annotations WHERE user_id = ?", [user])?;
         self.c().execute("DELETE FROM reader_settings WHERE user_id = ?", [user])?;
+        self.c().execute("DELETE FROM places WHERE user_id = ?", [user])?;
         Ok(())
     }
 
@@ -370,6 +379,7 @@ impl Db {
     pub fn forget_item(&self, item: &str) -> Result<(), Error> {
         self.c().execute("DELETE FROM annotations WHERE item_id = ?", [item])?;
         self.c().execute("DELETE FROM posters WHERE item_id = ?", [item])?;
+        self.c().execute("DELETE FROM places WHERE item_id = ?", [item])?;
         Ok(())
     }
 

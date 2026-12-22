@@ -20,6 +20,23 @@
       "why": "Keeps each person's annotations and reader settings in a database of its own, and the comics it takes apart for a while in a cache."
     },
     {
+      "capability": "features.use",
+      "why": "Asks WittyInk, when it is installed, for the handwriting and highlight choices a person has made, so one setting covers every reader.",
+      "features": [
+        "reader.ink"
+      ]
+    },
+    {
+      "capability": "history.read",
+      "optional": true,
+      "why": "Shows on the shelf which comics a person has begun or finished in another reader or app. Without it, the shelf knows only what was read here."
+    },
+    {
+      "capability": "history.write",
+      "optional": true,
+      "why": "Marks a comic as finished or not read in the server's own history when a person says so on the shelf."
+    },
+    {
       "capability": "library.read",
       "why": "Lists the files of a comic for the person who opens it, so a comic is read only by people who may see it."
     },
@@ -40,15 +57,11 @@
         "main"
       ],
       "programLimits": {
-        "main": { "memory": "512MB", "cpu": 1 }
+        "main": {
+          "memory": "512MB",
+          "cpu": 1
+        }
       }
-    },
-    {
-      "capability": "features.use",
-      "why": "Asks WittyInk, when it is installed, for the handwriting and highlight choices a person has made, so one setting covers every reader.",
-      "features": [
-        "reader.ink"
-      ]
     }
   ],
   "processes": {
@@ -146,12 +159,18 @@
       {
         "type": "library.item.added",
         "wake": true,
-        "kinds": ["book", "comic"]
+        "kinds": [
+          "book",
+          "comic"
+        ]
       },
       {
         "type": "library.item.changed",
         "wake": true,
-        "kinds": ["book", "comic"]
+        "kinds": [
+          "book",
+          "comic"
+        ]
       }
     ]
   },

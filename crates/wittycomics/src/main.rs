@@ -19,7 +19,7 @@
 //! WittyComics, a module for WittyMediaServer (module API 7): it takes comics apart for the reader
 //! view (the page count and each page as a picture, for CBZ, CBR, CB7, CBT and DjVu), tells the
 //! server's scan what a comic says about itself and gives it a poster, and keeps what each person
-//! keeps while reading (annotations, reader settings).
+//! keeps while reading (annotations, places, reader settings), and draws the pages of a bookshelf.
 //!
 //! The same program is the child that reads hostile archives (RAR, 7-Zip, TAR): it is started with
 //! the comic crate's worker argument, and then does nothing else.
@@ -38,6 +38,7 @@ use wittycomics::{
     ranges::{ClientHost, Hosting},
     routes::{self, App},
     scan::{self, ClientPictures, Poster},
+    sources::{self, Shelves},
     state,
 };
 
@@ -56,6 +57,7 @@ static POSTERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
 /// An account was deleted, or an item removed: what the module kept of it goes too.
 async fn forget(app: Arc<App>, event: Event) -> Result<(), Problem> {
+    app.shelves.clear();
     Ok(app.state.heard(&event.r#type, &event.data)?)
 }
 
@@ -66,6 +68,7 @@ async fn poster(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
     if change.kind.as_deref().is_some_and(|k| k != scan::BOOK_KIND && k != scan::COMIC_KIND) {
         return Ok(());
     }
+    app.shelves.clear();
     let _turn = POSTERS.acquire().await.map_err(model::Fail::failed)?;
     let host: Arc<dyn Hosting> = ClientHost::module(&cx);
     let pictures = ClientPictures(cx.host_as_module().clone());
@@ -106,9 +109,9 @@ async fn async_main() -> ExitCode {
     // A host that gives no cache folder: one in the data folder, which backups of the settings leave out.
     let cache = witty::cache().or_else(|| state.dir().map(|d| d.join(CACHE)));
     let exe = std::env::current_exe().unwrap_or_else(|_| "wittycomics".into());
-    let app = Arc::new(App { state, comics: Comics::new(cache, witty_comic::Runner::Child { exe }) });
+    let app = Arc::new(App { state, comics: Comics::new(cache, witty_comic::Runner::Child { exe }), shelves: Shelves::default() });
     let [a, b, c, d, e, f, g, h] = std::array::from_fn::<Arc<App>, 8, _>(|_| app.clone());
-    Module::new()
+    sources::register(Module::new(), &app)
         .routes(routes::router(app.clone()))
         .identify(|_, r: Identify| async move { Ok::<Identified, Problem>(scan::identify(&r)) })
         .describe(move |cx, r: Describe| {
