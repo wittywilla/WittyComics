@@ -86,7 +86,7 @@ test('every route the view calls is one api.json documents, and the host\'s four
   // The kit's own operation ids (WittyInk kit/host.ts `OP`) are the module's, except the dictionary a comic hasn't.
   const kit = readFileSync(join(root, 'node_modules/@wittywilla/wittyink/kit/host.ts'), 'utf8')
   for (const m of /export const OP = \{([^}]*)\}/.exec(kit)[1].matchAll(/(\w+): '(\w+)'/g)) if (m[2] !== 'define') used.add(m[2])
-  assert.deepEqual([...used].sort(), ['addAnnotation', 'getReaderSettings', 'listAnnotations', 'putReaderSettings', 'removeAnnotation', 'updateAnnotation'])
+  assert.deepEqual([...used].sort(), ['addAnnotation', 'getPlace', 'getReaderSettings', 'listAnnotations', 'putPlace', 'putReaderSettings', 'removeAnnotation', 'updateAnnotation'])
   for (const id of used) assert.equal(documented.get(id)?.op['x-witty-auth'], 'user', `${id} is called by the person`)
   for (const id of ['readerInfo', 'readerPage', 'readerChapter', 'readerSearch']) assert.equal(documented.get(id).op['x-witty-auth'], 'host', id)
   // Every operation has the problem answers it can give, and the Problem schema is the module's one shape.
@@ -113,8 +113,8 @@ test('screens.json shows something to everyone, with nothing to show, and uses t
   assert.equal(screens.module, manifest.id)
   assert.deepEqual(manifest.ui.documents, ['screens.json'])
   assert.equal(screens.views, undefined, 'a module\'s views are in witty.json')
-  assert.deepEqual(screens.pages.map((p) => p.id), ['wittycomics-admin'])
-  const admin = screens.pages[0]
+  assert.deepEqual(screens.pages.map((p) => p.id), ['wittycomics', 'wittycomics-book', 'wittycomics-series', 'wittycomics-author', 'wittycomics-format', 'wittycomics-genre', 'wittycomics-admin'])
+  const admin = screens.pages.find((p) => p.id === 'wittycomics-admin')
   assert.equal(admin.kind, 'custom')
   assert.ok(admin.sections.some((x) => x.component === 'Text' && !x.when), 'text for everyone, with no library and for non-administrators')
   assert.ok(admin.sections.some((x) => x.component === 'Button' && !x.when), 'something a remote can select, always there')

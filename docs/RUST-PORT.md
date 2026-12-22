@@ -94,3 +94,12 @@ What the SDK and the host could not do, and what was done instead.
 - **`witty.copy` and `witty.open`** are not in the SDK revision yet; the kit answers false for Copy and Open until then.
 - **WittyInk has no tag yet**, so the kit is pinned by commit (`ccb9a10`).
 - **`features.use` per process.** WittyInk's own manifest lists `features.provide` under its process permissions; this manifest lists `features.use` only under `permissions` (see `witty check --strict` at the head).
+
+## The shelf (built, not tested yet)
+
+- `screens.json` has six pages the app draws: `wittycomics` (the shelf), `-book`, `-series`, `-author`, `-format` and `-genre`. They ask the module's own sources and send its own commands (`crates/wittycomics/src/sources.rs`); no web view and no server page is needed, only the Host API.
+- `shelf.rs` groups, sorts, searches and filters; `this.rs` holds what differs between this module and its sibling reader (names, fields, formats, how a place is worded). Files other than `this.rs` are the same in WittyEbook and WittyComics.
+- What a person sees is what the host lists for that person, cached a short while per person and dropped when an item changes or goes. Nobody signed in, or a profile with reading switched off, gets empty answers.
+- `places.rs` keeps each person's place and finish in the module's database (`GET` and `PUT /reader/{item}/place`). The host's history is read and written too where the person allowed it. `user.deleted` and `library.item.removed` remove both.
+- `GET /reader/{item}/notes.md` is the person's own notes on one comic as Markdown.
+- An item's id is text everywhere, because a host without a server names items by folder and file.
