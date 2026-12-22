@@ -11,6 +11,7 @@ import { Failed } from './failed'
 import { choicesOf, personSettings } from './own.js'
 import { keepPlace } from './place'
 import { failureText, type Failure } from './prefs'
+import { listen } from './remote'
 
 const root = createRoot(document.getElementById('root')!)
 let witty: Awaited<ReturnType<typeof connect>> | undefined
@@ -19,7 +20,7 @@ let witty: Awaited<ReturnType<typeof connect>> | undefined
 async function open() {
   let format = ''
   try {
-    witty ??= await connect()
+    if (!witty) { witty = await connect(); listen(witty as never) }
     format = String(witty.params?.format ?? '')
     const { call } = witty
     const base = await keepPlace((op, args) => call(op, args), String(witty.params?.item ?? ''), await readerHost(witty))

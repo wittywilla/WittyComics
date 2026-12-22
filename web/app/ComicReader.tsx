@@ -22,6 +22,7 @@ import './comics.css'
 import { Bookmarks } from './Bookmarks'
 import type { Finishing } from './place'
 import { initialPrefs, type Prefs } from './prefs'
+import { onRemote } from './remote'
 import { groupOf, guessRatio, keepsPicture, moveGroups, readAhead, spreads, type Aspects } from './layout'
 import { stripMove } from './stripKeys'
 
@@ -199,6 +200,7 @@ export default function ComicReader() {
     if (marked.length) { for (const a of marked) void A.remove(a); host.toast('Bookmark removed') }
     else void A.add({ kind: 'bookmark', chapter: here[0], pos: here[0], quote: '', color: '' }).then((a) => a && host.toast('Bookmarked'))
   }
+  const strip = useRef<HTMLDivElement | null>(null)
   // Read ahead: the next pages and the one before are fetched and decoded one after the other, so they are ready when
   // turned to (and their shapes are known for the spreads).
   useEffect(() => {
@@ -243,6 +245,21 @@ export default function ComicReader() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [p, go, close, pages, panel])
+  // A remote's next is the next page in either reading direction; at either end it is left to the app.
+  useEffect(() => onRemote((turn) => {
+    if (turn === 'stop') { close(); return true }
+    const d = turn === 'next' ? 1 : -1
+    if (p.mode === 'strip') {
+      const el = strip.current
+      if (!el || (d > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 4 : el.scrollTop <= 0)) return false
+      el.scrollBy({ top: d * el.clientHeight * 0.9, behavior: smooth() })
+      return true
+    }
+    const at = groupOf(groupsNow.current, page) + d
+    if (at < 0 || at >= groupsNow.current.length) return false
+    go(d)
+    return true
+  }), [p.mode, page, go, close])
   // Tap zones: the outer thirds turn the page, the middle shows the bar.
   const tap = (e: React.MouseEvent) => {
     const x = e.clientX / window.innerWidth
@@ -251,7 +268,6 @@ export default function ComicReader() {
   }
   // Swipes on touch screens.
   const touch = useRef<number | null>(null)
-  const strip = useRef<HTMLDivElement | null>(null)
   const aim = useRef({ top: 0, at: 0 }) // where the last key sent the strip, and when
   // At most once a frame: a scroll sends dozens of events a second, and each look at where the
   // pages are makes the browser lay the strip out, which a slow device feels on a long comic.
