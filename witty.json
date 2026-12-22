@@ -55,6 +55,7 @@
       "idleStop": "2m",
       "limits": {
         "memory": "512MB",
+        "reason": "Decoding a large page whole",
         "cpu": 0.5
       }
     }
