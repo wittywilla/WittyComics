@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
-// The reader kit of this module (web/witty-reader.js), with a fake host at the other end of the bridge's port.
+// The reader kit of this module (the SDK's web/witty-reader.js, WittyInk's kit and own.js), with a fake host at the other end of the bridge's port.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { transformSync } from 'esbuild'
 import { connect } from '../witty.js'
-import { CHOICES_MAX, COMIC_FORMATS, choicesOf, readerHost } from '../witty-reader.js'
+import { readerHost } from '../witty-reader.js'
+import { CHOICES_MAX, COMIC_FORMATS, choicesOf, personSettings } from './own.js'
 
 // WittyInk's kit is TypeScript in node_modules, which node won't strip: compile its host adapter (no imports) for the test.
 const kitHost = readFileSync(new URL('../../node_modules/@wittywilla/wittyink/kit/host.ts', import.meta.url), 'utf8')
@@ -60,7 +61,7 @@ function routes(extra = {}) {
   return { answer, calls }
 }
 
-test('every format of the module is a comic, and any other book is refused', async () => {
+test('every format of the module is a comic, and a view not opened for a book is refused', async () => {
   assert.deepEqual(COMIC_FORMATS, ['cbz', 'cbr', 'cb7', 'cbt', 'djvu'])
   for (const f of COMIC_FORMATS) {
     const r = routes()
@@ -69,9 +70,6 @@ test('every format of the module is a comic, and any other book is refused', asy
     assert.deepEqual([host.format, host.comic.pages, host.start, host.key], [f, 5, 3, 'k12'])
     close()
   }
-  const { witty, close } = await bridge(opened('epub'), routes().answer)
-  await assert.rejects(readerHost(witty), /doesn't read epub/)
-  close()
   const none = await bridge(undefined, routes().answer)
   await assert.rejects(readerHost(none.witty), /not opened for a book/)
   none.close()
@@ -119,7 +117,7 @@ test('the person\'s settings are settings.json\'s, and the reader settings are t
   const r = routes({ getReaderSettings: () => ({ values: { pressure: false, books: {} } }) })
   const { witty, asked, close } = await bridge(opened(), r.answer)
   const host = await readerHost(witty)
-  assert.deepEqual(host.personSettings, { layout: 'double' })
+  assert.deepEqual(await personSettings(witty), { layout: 'double' })
   const kit = await adaptHost(witty, host)
   assert.deepEqual(kit.settings.get(), { pressure: false, books: {} })
   kit.settings.save({ pressure: true })
@@ -137,7 +135,7 @@ test('a comic that can\'t be opened still gives a host, with the reason', async 
     return r.answer(m, p)
   })
   const host = await readerHost(witty)
-  assert.equal(host.comic.pages, 0)
+  assert.equal(host.comic, undefined)
   assert.deepEqual([host.failure.code, host.failure.status, host.failure.fix], ['needsdjvu', 422, 'Install DjVuLibre.'])
   close()
 })

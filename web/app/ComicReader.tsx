@@ -26,7 +26,7 @@ import { stripMove } from './stripKeys'
 // Comics and manga page by page: one page, a two-page spread or a vertical
 // strip; left-to-right or right-to-left; fit to height or width.
 
-// The reader host of this module (web/witty-reader.js): WittyInk's, with what a comic needs.
+// The reader host of this module: the SDK's and WittyInk's, with what a comic needs (own.js).
 type Choices = { get(key: string): unknown; save(key: string, prefs: Prefs): Promise<unknown> }
 type ComicHost = ReturnType<typeof useHost> & {
   comic: { pages: number; pageUrl(n: number): Promise<string> }

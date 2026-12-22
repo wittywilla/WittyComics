@@ -103,7 +103,8 @@ async fn uninstall(app: Arc<App>, u: Uninstall) -> Result<(), Problem> {
 #[tokio::main(flavor = "current_thread")]
 async fn async_main() -> ExitCode {
     let state = state::State::new(witty::data());
-    let cache = state.dir().map(|d| d.join(CACHE));
+    // A host that gives no cache folder: one in the data folder, which backups of the settings leave out.
+    let cache = witty::cache().or_else(|| state.dir().map(|d| d.join(CACHE)));
     let exe = std::env::current_exe().unwrap_or_else(|_| "wittycomics".into());
     let app = Arc::new(App { state, comics: Comics::new(cache, witty_comic::Runner::Child { exe }) });
     let [a, b, c, d, e, f, g, h] = std::array::from_fn::<Arc<App>, 8, _>(|_| app.clone());
