@@ -39,11 +39,11 @@ WittyComics was a TypeScript web bundle (module API 6) and the server's Go code 
 
 ## The reader kit and WittyInk
 
-The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commit `8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e`, no tag yet) and builds its host with `adaptHost(witty, await readerHost(witty))`. `web/witty-reader.js` is the SDK's `sdk/ts/reader.js` cut down to a comic and made to read every format the module claims (not only `cbz`); the kit supplies annotations, settings and the rest from this module's routes, by the operation ids it names (`listAnnotations`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `getReaderSettings`, `putReaderSettings`; there is no `define`, a comic has no dictionary, so `getReaderSettings` never says `define: true`). Bodies are the kit's: the annotation itself, the fields to change, `{ values }`.
+The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commit `032678568c91906ee40beb2077ddc5cbedc74cc6`, no tag yet) and builds its host with `adaptHost(witty, await readerHost(witty))`. `web/witty-reader.js` is the SDK's `sdk/ts/reader.js` cut down to a comic and made to read every format the module claims (not only `cbz`); the kit supplies annotations, settings and the rest from this module's routes, by the operation ids it names (`listAnnotations`, `addAnnotation`, `updateAnnotation`, `removeAnnotation`, `getReaderSettings`, `putReaderSettings`; there is no `define`, a comic has no dictionary, so `getReaderSettings` never says `define: true`). Bodies are the kit's: the annotation itself, the fields to change, `{ values }`.
 
 - `personSettings` (new) is the person's `settings.json` values (layout, direction, fit) for a comic never opened; `choicesOf` keeps what a person chose for each comic as `books` inside the reader settings (at most 150 comics, the least recently saved go first, always within 16 KB).
 - A comic that can't be opened (DjVu without its tools, a damaged file) still gives a host, with `failure`, so the reader says why.
-- The `reader.ink` feature (`features.use`, optional): `getReaderSettings` merges WittyInk's study-tool choices in with `witty_ink::fetch`, `putReaderSettings` keeps the reader's own and sends the study tools' on with `witty_ink::store` (a value WittyInk refuses is the person's 400). Without WittyInk they are dropped. Crate `witty-ink`, rev `8b5da944cd25ac7c0ba7ad0c0820423a804d4a1e`. Tests: `routes.rs` `reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink`.
+- The `reader.ink` feature (`features.use`, optional): `getReaderSettings` merges WittyInk's study-tool choices in with `witty_ink::fetch`, `putReaderSettings` keeps the reader's own and sends the study tools' on with `witty_ink::store` (a value WittyInk refuses is the person's 400). Without WittyInk they are dropped. Crate `witty-ink`, rev `032678568c91906ee40beb2077ddc5cbedc74cc6`. Tests: `routes.rs` `reader_settings_are_a_persons_own_at_most_16_kb_and_the_study_tools_go_to_wittyink`.
 
 ## The reader, made better than before
 
@@ -70,9 +70,9 @@ The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commi
 
 ## The SDK at `ac2013e`
 
-`crates/wittycomics/Cargo.toml` pins `witty` by `rev = "ac2013ed3f3ed406ed2718d278d5e81e1fc5fdd3"`.
+`crates/wittycomics/Cargo.toml` pins `witty` by `rev = "df31e3da47d1c3977972102b1b7aafa4735c1ef4"`.
 
-`witty test` on the PC (Linux, the low-end profile): __WITTYTEST__
+`witty test` in CI (Linux): every check passes; 4.2 MB idle, 6.7 MB at most while it was tested, 0.00% of a core idle
 
 ## Parity rows
 
@@ -94,5 +94,5 @@ What the SDK and the host could not do, and what was done instead.
 - **A child's memory on Windows.** `witty_comic::worker` limits a Linux child's address space; on Windows it runs in a job object that ends with it, at a lower priority, but cannot cap its memory: `win32job` 2.1.0's `ExtendedLimitInfo` field is `pub(crate)`, and only the working set can be limited without `unsafe` (the crate forbids it). Named gap.
 - **Events wake the module for every item added anywhere.** `library.item.added` and `.changed` are not filtered by library kind, so the process starts for a song too and goes away again at once (`kind` is checked before any call). A filter on the subscription would keep it asleep.
 - **`witty.copy` and `witty.open`** are not in the SDK revision yet; the kit answers false for Copy and Open until then.
-- **WittyInk has no tag yet**, so the kit is pinned by commit (`8b5da94`).
+- **WittyInk has no tag yet**, so the kit is pinned by commit (`0326785`).
 - **`features.use` per process.** WittyInk's own manifest lists `features.provide` under its process permissions; this manifest lists `features.use` only under `permissions` (see `witty check --strict` at the head).

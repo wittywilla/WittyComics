@@ -151,7 +151,7 @@ mod tests {
     use super::*;
 
     fn id(path: &str) -> Identified {
-        identify(&Identify { library: "1".into(), kind: "books".into(), path: path.into(), size: None, modified: None })
+        identify(&Identify { library: "1".into(), kind: "books".into(), path: path.into(), ..Identify::default() })
     }
 
     #[test]
