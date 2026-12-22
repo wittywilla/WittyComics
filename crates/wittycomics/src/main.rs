@@ -91,7 +91,7 @@ async fn djvu_check(app: Arc<App>, cx: Cx) -> Result<CheckResult, Problem> {
         CheckResult {
             ok: false,
             detail: Some("DjVu books are listed and can be downloaded, but not opened: ddjvu, a tool of DjVuLibre, wasn't found.".into()),
-            fix: Some("Install DjVuLibre on the server (its ddjvu and djvused programs), then check again.".into()),
+            fix: Some("Install DjVuLibre (its ddjvu and djvused programs), then check again.".into()),
         }
     })
 }
