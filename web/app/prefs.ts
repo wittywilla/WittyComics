@@ -36,13 +36,22 @@ export function initialPrefs(own: unknown, reading: string, settings?: Record<st
 export type Failure = { message: string; code?: string; status?: number; fix?: string }
 
 /** The words for a comic that can't be opened: a title and what to do. */
-export function failureText(f: Failure | undefined): { title: string; body: string } {
-  if (f?.code === 'needsdjvu') {
-    return { title: 'This DjVu book needs DjVuLibre on the server', body: f.fix || 'Ask the server\'s administrator to install DjVuLibre. The book is still in the library and can be downloaded.' }
+export function failureText(f: Failure | undefined, format = ''): { title: string; body: string } {
+  switch (f?.code) {
+    case 'needsdjvu':
+      return { title: 'This DjVu book needs DjVuLibre on the server', body: f.fix || 'Ask the server\'s administrator to install DjVuLibre. The book is still in the library and can be downloaded.' }
+    case 'WM4015':
+    case 'WM4019':
+      return { title: 'No reader for this format', body: `WittyComics has no reader for ${format ? `${format.toUpperCase()} files` : 'this kind of file'}. Another reader module may open it; an administrator adds modules in Settings.` }
+    case 'encrypted':
+      return { title: 'This comic can\'t be opened', body: 'It is locked with a password.' }
+    case 'damaged':
+      return { title: 'This comic can\'t be opened', body: 'The file may be damaged.' }
+    case 'empty':
+      break
+    default:
+      if (!f) break
+      return { title: 'This comic can\'t be opened right now', body: f.status === 404 ? 'It was removed from the library, or this profile may not open it.' : 'The server couldn\'t take it apart. Try again in a moment.' }
   }
-  if (f?.code === 'damaged' || f?.code === 'encrypted') {
-    return { title: 'This comic can\'t be opened', body: f.code === 'encrypted' ? 'It is locked with a password.' : 'The file may be damaged.' }
-  }
-  if (f) return { title: 'This comic can\'t be opened right now', body: 'The server couldn\'t take it apart. Try again in a moment.' }
   return { title: 'This comic has no pages that can be shown', body: 'The file may be damaged, or hold no pictures the server can read.' }
 }

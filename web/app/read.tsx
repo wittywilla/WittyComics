@@ -7,27 +7,33 @@ import { createRoot } from 'react-dom/client'
 import { connect } from '../witty.js'
 import { readerHost } from '../witty-reader.js'
 import ComicReader from './ComicReader'
+import { Failed } from './failed'
 import { choicesOf, personSettings } from './own.js'
+import { keepPlace } from './place'
+import { failureText, type Failure } from './prefs'
 
 const root = createRoot(document.getElementById('root')!)
-try {
-  const witty = await connect()
-  const host = await adaptHost(witty as never, (await readerHost(witty)) as never)
-  Object.assign(host, { choices: choicesOf(host.settings), personSettings: await personSettings(witty) })
-  document.title = host.book.title
-  root.render(
-    <HostContext.Provider value={host}>
-      <ComicReader />
-    </HostContext.Provider>,
-  )
-} catch (e) {
-  // Not opened by a host for a book, or the host is gone: say so in words, never a blank page.
-  root.render(
-    <div className="reader center" role="alert">
-      <div className="comic-missing whole">
-        <b>This comic can't be opened here</b>
-        <span>{e instanceof Error ? e.message : 'The reader could not start.'}</span>
-      </div>
-    </div>,
-  )
+let witty: Awaited<ReturnType<typeof connect>> | undefined
+
+/** Opens the comic, or says why it can't be and lets the person try again: never a blank page. */
+async function open() {
+  let format = ''
+  try {
+    witty ??= await connect()
+    format = String(witty.params?.format ?? '')
+    const { call } = witty
+    const base = await keepPlace((op, args) => call(op, args), String(witty.params?.item ?? ''), await readerHost(witty))
+    const host = await adaptHost(witty as never, base as never)
+    if (host.failure || !host.comic?.pages) throw Object.assign(new Error('no pages'), { problem: host.failure ?? { code: 'empty', message: '' } })
+    Object.assign(host, { choices: choicesOf(host.settings), personSettings: await personSettings(witty) })
+    document.title = host.book.title
+    root.render(<HostContext.Provider value={host}><ComicReader /></HostContext.Provider>)
+  } catch (e) {
+    const problem = (e as { problem?: Failure }).problem ?? { message: e instanceof Error ? e.message : '' }
+    const w = witty
+    // A format without a reader stays without one: there is nothing to try again.
+    const never = problem.code === 'WM4015' || problem.code === 'WM4019'
+    root.render(<Failed {...failureText(problem, format)} retry={never ? undefined : () => { root.render(<div className="spinner" role="status" aria-label="Opening the comic" />); void open() }} close={w && (() => void w.close())} />)
+  }
 }
+void open()

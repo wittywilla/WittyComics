@@ -17,9 +17,11 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Field, IconBack, IconNext, IconPrev, IconSettings, Range, Sheet, useHost } from '@wittywilla/wittyink'
+import { exportNotes, Field, IconBack, IconBookmark, IconNext, IconNotes, IconPrev, IconSettings, Range, Sheet, useAnnotations, useHost } from '@wittywilla/wittyink'
 import './comics.css'
-import { failureText, initialPrefs, type Failure, type Prefs } from './prefs'
+import { Bookmarks } from './Bookmarks'
+import type { Finishing } from './place'
+import { initialPrefs, type Prefs } from './prefs'
 import { groupOf, guessRatio, keepsPicture, moveGroups, readAhead, spreads, type Aspects } from './layout'
 import { stripMove } from './stripKeys'
 
@@ -28,11 +30,10 @@ import { stripMove } from './stripKeys'
 
 // The reader host of this module: the SDK's and WittyInk's, with what a comic needs (own.js).
 type Choices = { get(key: string): unknown; save(key: string, prefs: Prefs): Promise<unknown> }
-type ComicHost = ReturnType<typeof useHost> & {
-  comic: { pages: number; pageUrl(n: number): Promise<string> }
+type ComicHost = ReturnType<typeof useHost> & Finishing & {
+  comic: { pages: number; pageUrl(n: number): string | Promise<string> }
   choices?: Choices
   personSettings?: Record<string, unknown>
-  failure?: Failure
 }
 
 const onTv = () => document.documentElement.classList.contains('tv-mode')
@@ -44,7 +45,7 @@ function usePageUrl(host: ComicHost, n: number, tries: number, eager = true): st
   useEffect(() => {
     let live = true
     setUrl(null)
-    if (eager) host.comic.pageUrl(n).then((u) => live && setUrl(u), () => live && setUrl(''))
+    if (eager) Promise.resolve(host.comic.pageUrl(n)).then((u) => live && setUrl(u), () => live && setUrl(''))
     return () => { live = false }
   }, [host, n, tries, eager])
   return url
@@ -141,7 +142,10 @@ export default function ComicReader() {
   const [p, setP] = useState<Prefs>(() => initialPrefs(host.choices?.get(host.key), host.reading || '', host.personSettings))
   const [page, setPage] = useState(Math.min(Math.floor(host.start), Math.max(0, pages - 1)))
   const [bar, setBar] = useState(true)
-  const [settings, setSettings] = useState(false)
+  const [panel, setPanel] = useState<null | 'settings' | 'marks'>(null)
+  const settings = panel === 'settings'
+  const A = useAnnotations()
+  const marks = A.anns.filter((a) => a.kind === 'bookmark')
   const barTimer = useRef<any>(null)
   const poke = useCallback(() => { setBar(true); clearTimeout(barTimer.current); barTimer.current = setTimeout(() => setBar(false), 3000) }, [])
   useEffect(() => { poke(); return () => clearTimeout(barTimer.current) }, [poke])
@@ -185,7 +189,16 @@ export default function ComicReader() {
   const go = useCallback((d: number) => setPage((x) => moveGroups(groupsNow.current, x, d)), [])
   const saved = useRef(-1)
   const save = (n: number) => { if (n !== saved.current) { saved.current = n; host.saveProgress(n, pages) } }
-  useEffect(() => { if (p.mode !== 'strip') save(first) }, [first, p.mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  const last = shownNow[shownNow.length - 1] >= pages - 1
+  useEffect(() => { if (p.mode !== 'strip') { save(first); host.finished?.(last) } }, [first, last, p.mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A bookmark is of the page on show; in a spread, of either.
+  const here = p.mode === 'strip' ? [page] : shownNow
+  const marked = marks.filter((a) => here.includes(a.chapter))
+  const toggleMark = useRef(() => {})
+  toggleMark.current = () => {
+    if (marked.length) { for (const a of marked) void A.remove(a); host.toast('Bookmark removed') }
+    else void A.add({ kind: 'bookmark', chapter: here[0], pos: here[0], quote: '', color: '' }).then((a) => a && host.toast('Bookmarked'))
+  }
   // Read ahead: the next pages and the one before are fetched and decoded one after the other, so they are ready when
   // turned to (and their shapes are known for the spreads).
   useEffect(() => {
@@ -200,8 +213,9 @@ export default function ComicReader() {
       const t = e.target as HTMLElement | null
       const inControl = !!t?.closest?.('.reader-bar, .reader-foot, .comic-thumbs, [role="dialog"], input, select, textarea')
       const fwd = p.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = p.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
-      if (['Escape', 'GoBack', 'BrowserBack', 'Back', 'XF86Back'].includes(e.key)) { e.preventDefault(); if (settings) setSettings(false); else close() }
-      else if (settings) return
+      if (['Escape', 'GoBack', 'BrowserBack', 'Back', 'XF86Back'].includes(e.key)) { e.preventDefault(); if (panel) setPanel(null); else close() }
+      else if (panel || e.ctrlKey || e.metaKey || e.altKey) return
+      else if (e.key === 'b') { e.preventDefault(); toggleMark.current() }
       else if (inControl) {
         // In the bars the arrows move between the buttons; down goes back to the page.
         if (e.key === 'ArrowDown' && !(t instanceof HTMLInputElement) && !t?.closest('.comic-thumbs')) { e.preventDefault(); (p.mode === 'strip' ? strip.current : root.current)?.focus({ preventScroll: true }) }
@@ -228,7 +242,7 @@ export default function ComicReader() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [p, go, close, pages, settings])
+  }, [p, go, close, pages, panel])
   // Tap zones: the outer thirds turn the page, the middle shows the bar.
   const tap = (e: React.MouseEvent) => {
     const x = e.clientX / window.innerWidth
@@ -249,23 +263,13 @@ export default function ComicReader() {
       frame.current = 0
       const pagesEls = Array.from(strip.current?.children || [])
       const i = pagesEls.findIndex((el) => el.getBoundingClientRect().bottom > window.innerHeight / 2)
+      const el = strip.current
       if (i >= 0) { save(i); setPage(i) }
+      if (el) host.finished?.(el.scrollTop + el.clientHeight >= el.scrollHeight - 4)
     })
   }
   // The strip takes the keys and the remote's arrows as soon as it shows.
   useEffect(() => { if (p.mode === 'strip') { strip.current?.children[page]?.scrollIntoView(); strip.current?.focus({ preventScroll: true }) } }, [p.mode]) // eslint-disable-line react-hooks/exhaustive-deps
-  const why = failureText(host.failure)
-  if (pages <= 0) {
-    return (
-      <div className="reader comic">
-        <div className="comic-missing whole" role="alert">
-          <b>{why.title}</b>
-          <span>{why.body}</span>
-          <button type="button" className="btn" onClick={close} autoFocus>Close</button>
-        </div>
-      </div>
-    )
-  }
   const shown = [...shownNow]
   if (p.dir === 'rtl') shown.reverse()
   const guess = guessRatio(aspects.map)
@@ -290,13 +294,15 @@ export default function ComicReader() {
             : <Sheetpage key={`${n}-${tries}`} host={host} n={n} tries={tries} alt={`Page ${n + 1} of ${pages}`} onBroken={broken} onShape={aspects.note} />))}
         </div>
       )}
-      <div className={'reader-bar' + (bar || settings ? '' : ' hidden')} onClick={(e) => e.stopPropagation()} onKeyDown={moveFocus}>
+      <div className={'reader-bar' + (bar || panel ? '' : ' hidden')} onClick={(e) => e.stopPropagation()} onKeyDown={moveFocus}>
         <button className="ibtn" onClick={close} aria-label="Close the book" title={onTv() ? 'Close' : 'Close (Esc)'}><IconBack /></button>
         <div className="rd-titles"><b>{host.book.title}</b><span>{p.mode === 'strip' ? `${pages} pages` : `Page ${first + 1} of ${pages}`}</span></div>
-        <button className={'ibtn' + (settings ? ' on' : '')} onClick={() => setSettings(!settings)} aria-label="Reading settings" title="Reading settings"><IconSettings /></button>
+        <button className={'ibtn' + (marked.length ? ' on' : '')} onClick={() => toggleMark.current()} aria-pressed={marked.length > 0} aria-label="Bookmark this page" title="Bookmark (b)"><IconBookmark on={marked.length > 0} /></button>
+        <button className={'ibtn' + (panel === 'marks' ? ' on' : '')} onClick={() => setPanel(panel === 'marks' ? null : 'marks')} aria-label="Bookmarks and notes" title="Bookmarks and notes"><IconNotes /></button>
+        <button className={'ibtn' + (settings ? ' on' : '')} onClick={() => setPanel(settings ? null : 'settings')} aria-label="Reading settings" title="Reading settings"><IconSettings /></button>
       </div>
       {p.mode !== 'strip' && (
-        <div className={'reader-foot' + (bar || settings ? '' : ' hidden')} onClick={(e) => e.stopPropagation()} onKeyDown={moveFocus}>
+        <div className={'reader-foot' + (bar || panel ? '' : ' hidden')} onClick={(e) => e.stopPropagation()} onKeyDown={moveFocus}>
           <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? 1 : -1)} aria-label={p.dir === 'rtl' ? 'Next page' : 'Previous page'}><IconPrev /></button>
           <Range min={0} max={Math.max(0, pages - 1)} value={first} label="Page" valueText={`Page ${first + 1} of ${pages}`} dir={p.dir} onChange={setPage} />
           <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? -1 : 1)} aria-label={p.dir === 'rtl' ? 'Previous page' : 'Next page'}><IconNext /></button>
@@ -304,13 +310,21 @@ export default function ComicReader() {
           <div className="rd-foot-info"><b>{shown.length > 1 ? `${Math.min(...shown) + 1}–${Math.max(...shown) + 1}` : first + 1}</b><span>of {pages}</span></div>
         </div>
       )}
-      {p.mode !== 'strip' && thumbs && (bar || settings) && (
+      {p.mode !== 'strip' && thumbs && (bar || panel) && (
         <div className="comic-thumbs-bar" onClick={(e) => e.stopPropagation()}>
           <Filmstrip host={host} page={first} pages={pages} rtl={p.dir === 'rtl'} tries={tries} onPick={(n) => { setPage(n); root.current?.focus({ preventScroll: true }) }} />
         </div>
       )}
+      {marked.length > 0 && <div className="rd-ribbon" aria-label="This page is bookmarked" />}
+      {panel === 'marks' && (
+        <Sheet title="Bookmarks" onClose={() => setPanel(null)}
+          actions={marks.length > 0 && <button type="button" className="btn sm ghost" onClick={() => void exportNotes(host, host.book, marks, {}, (n) => `Page ${n + 1}`)}>Save as a file</button>}>
+          <Bookmarks anns={marks} remove={(a) => void A.remove(a)} note={(a, note) => void A.update(a, { note })}
+            open={(n) => { setPanel(null); setPage(n); if (p.mode === 'strip') strip.current?.children[n]?.scrollIntoView(); else root.current?.focus({ preventScroll: true }) }} />
+        </Sheet>
+      )}
       {settings && (
-        <Sheet title="Reading" onClose={() => setSettings(false)}>
+        <Sheet title="Reading" onClose={() => setPanel(null)}>
           <div className="ep-display">
             <Field label="Layout">
               <div className="seg">{([['single', 'Page'], ['double', 'Spread'], ['strip', 'Scroll']] as const).map(([v, l]) => <button key={v} className={p.mode === v ? 'active' : ''} aria-pressed={p.mode === v} onClick={() => setPrefs({ mode: v })}>{l}</button>)}</div>
