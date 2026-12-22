@@ -4,6 +4,7 @@
 use crate::archive::{io_err, zip_err};
 use crate::error::{Error, Result};
 use crate::picture::Page;
+use crate::picture::picture_size;
 use crate::source::{Cursor, RandomAccess, read_exact_at};
 use crate::{MAX_ENTRIES, MAX_NAME_LEN, MAX_PAGE_ANSWER, zip_page_names};
 use std::io::Read;
@@ -93,6 +94,23 @@ impl<S: RandomAccess> ZipComic<S> {
             return Err(Error::TooBig);
         }
         Ok(Some(bytes))
+    }
+
+    /// The width and height of page `n`, reading no more of it than it takes to know. None: it doesn't say.
+    pub fn page_size(&mut self, n: usize) -> Result<Option<(u32, u32)>> {
+        let name = self.pages.get(n).ok_or(Error::NoSuchPage)?.clone();
+        let idx = self.zip.index_for_name(&name).ok_or(Error::NoSuchPage)?;
+        let mut f = self.zip.by_index(idx).map_err(|e| zip_err(&e))?;
+        let mut start = Vec::new();
+        // Most pictures say it at once; a camera's can have a large block before it.
+        for most in [4 << 10, 64 << 10, 1 << 20] {
+            let more = most - start.len() as u64;
+            Read::by_ref(&mut f).take(more).read_to_end(&mut start).map_err(|e| io_err(&e))?;
+            if let Some(size) = picture_size(&start) {
+                return Ok(Some(size));
+            }
+        }
+        Ok(None)
     }
 
     /// Reads page `n` (counting from 0): its bytes as they are in the comic and its content

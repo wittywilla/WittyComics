@@ -55,6 +55,18 @@ pub(crate) fn count_pages(path: &Path) -> Result<usize> {
     Ok(n.min(MAX_COMIC_PAGES))
 }
 
+/// The width and height of every page as it is drawn, in this process.
+pub(crate) fn measure_pages(path: &Path) -> Result<Vec<(u32, u32)>> {
+    let doc = DjVuDocument::parse(&read_book(path)?).map_err(doc_error)?;
+    (0..doc.page_count().min(MAX_COMIC_PAGES))
+        .map(|n| {
+            let page = doc.page(n).map_err(doc_error)?;
+            let options = RenderOptions::fit_to_box(page, DRAW_SIZE.0, DRAW_SIZE.1);
+            Ok((options.width, options.height))
+        })
+        .collect()
+}
+
 /// Draws page `page` (from 0) as a JPEG into `out`, in this process.
 pub(crate) fn draw_page(path: &Path, page: usize, out: &Path) -> Result<()> {
     use jpeg_encoder::{ColorType, Encoder};
@@ -147,6 +159,16 @@ impl Djvu {
             self.lists.put(&key, t, page_list(n));
         }
         Ok(n)
+    }
+
+    /// The width and height of every page as it is drawn.
+    pub fn sizes(&self, path: &Path, cancel: &Cancel) -> Result<Vec<(u32, u32)>> {
+        let _turn = self.turns.take(cancel)?;
+        let abs = std::path::absolute(path)?;
+        match &self.runner {
+            Runner::InProcess => measure_pages(&abs),
+            Runner::Child { exe } => worker::measure_djvu_in_child(exe, &abs, cancel),
+        }
     }
 
     /// The names of a book's pages in the form the comic reader uses: `1.jpg`, `2.jpg`.

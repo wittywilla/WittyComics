@@ -1387,6 +1387,19 @@
           "pages": {
             "type": "integer",
             "minimum": 0
+          },
+          "sizes": {
+            "type": "array",
+            "description": "The width and height of each page, for handwriting on it. Left out when they aren't all known.",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         }
       },

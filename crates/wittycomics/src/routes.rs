@@ -84,9 +84,14 @@ fn item_id(id: &str) -> Result<&str, Fail> {
     Ok(id)
 }
 
-/// GET /reader/{item}/info: `{pages}`.
+/// GET /reader/{item}/info: `{pages, sizes?}`.
 pub async fn do_info(comics: &Comics, host: &Arc<dyn Hosting>, item: &str) -> Done {
-    Ok((200, json!({"pages": comics.info(host, item_id(item)?).await?})))
+    let item = item_id(item)?;
+    let mut info = json!({"pages": comics.info(host, item).await?});
+    if let Some(sizes) = comics.sizes(host, item).await {
+        info["sizes"] = json!(sizes.as_slice());
+    }
+    Ok((200, info))
 }
 
 /// A page, and the content type to send it with.
@@ -148,7 +153,7 @@ pub fn do_export(state: &State, who: &Who, item: &str, title: &str, by: &str) ->
 pub async fn do_get_place(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str) -> Done {
     let item = item_id(item)?;
     host.files(item).await?;
-    Ok((200, json!({"place": state.db()?.place(&who.id, item)?})))
+    Ok((200, state.db()?.place(&who.id, item)?.map_or_else(|| json!({}), |p| json!({"place": p}))))
 }
 
 /// PUT /reader/{item}/place: the reader keeps where the person is, in a comic they may see.

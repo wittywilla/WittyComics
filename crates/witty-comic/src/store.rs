@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
+use witty_ink::notes::{MOST_AROUND, MOST_QUOTE, MOST_WORDS, clip};
 
 /// The database's folder in the module's data folder, which a backup includes.
 pub const FOLDER: &str = "db";
@@ -23,10 +24,6 @@ pub const MAX_ANNOTATIONS: i64 = 20_000;
 pub const MAX_INK: usize = 256 << 10;
 /// The most a person's reader settings may be, written out.
 pub const MAX_SETTINGS: usize = 16 << 10;
-/// The longest an annotation's quoted text, or the text around it, may be.
-const MAX_QUOTE: usize = 2000;
-/// The longest an annotation's note may be.
-const MAX_NOTE: usize = 8000;
 
 /// What went wrong.
 #[derive(Debug)]
@@ -133,7 +130,7 @@ pub struct Annotation {
     /// Ink, as the kit writes it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<String>,
-    /// When it was made, in Unix milliseconds.
+    /// When it was made, in Unix seconds.
     pub created: i64,
 }
 
@@ -213,16 +210,8 @@ impl AnnotationPatch {
         if self.pos.is_some_and(|p| !p.is_finite()) || self.chapter.is_some_and(|c| c < 0) {
             return Err(Refused::Bad("chapter and pos are numbers, and the page isn't below 0".into()));
         }
-        for (name, v, most) in [
-            ("quote", &self.quote, MAX_QUOTE),
-            ("prefix", &self.prefix, MAX_QUOTE),
-            ("suffix", &self.suffix, MAX_QUOTE),
-            ("color", &self.color, 32),
-            ("note", &self.note, MAX_NOTE),
-        ] {
-            if v.as_deref().is_some_and(|s| too_long(s, most)) {
-                return Err(Refused::Bad(format!("{name} is at most {most} bytes")));
-            }
+        if self.color.as_deref().is_some_and(|s| too_long(s, 32)) {
+            return Err(Refused::Bad("color is at most 32 bytes".into()));
         }
         if self.data.as_deref().is_some_and(|d| too_long(d, MAX_INK)) {
             return Err(Refused::TooLarge(format!("an annotation's data is at most {} KB", MAX_INK >> 10)));
@@ -326,7 +315,20 @@ impl Db {
         c.execute(
             "INSERT INTO annotations (user_id, item_id, kind, chapter, pos, quote, prefix, suffix, color, note, data, created)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            params![user, item, a.kind, a.chapter, a.pos, a.quote, a.prefix, a.suffix, a.color, a.note, a.data, (self.now)()],
+            params![
+                user,
+                item,
+                a.kind,
+                a.chapter,
+                a.pos,
+                clip(&a.quote, MOST_QUOTE),
+                clip(&a.prefix, MOST_AROUND),
+                clip(&a.suffix, MOST_AROUND),
+                a.color,
+                clip(&a.note, MOST_WORDS),
+                a.data,
+                self.seconds()
+            ],
         )?;
         let id = c.last_insert_rowid();
         Ok(c.query_row(&format!("SELECT {COLS} FROM annotations WHERE id = ?"), [id], annotation)?)
@@ -339,7 +341,19 @@ impl Db {
                chapter = COALESCE(?, chapter), pos = COALESCE(?, pos), quote = COALESCE(?, quote), prefix = COALESCE(?, prefix),
                suffix = COALESCE(?, suffix), color = COALESCE(?, color), note = COALESCE(?, note), data = COALESCE(?, data)
              WHERE id = ? AND user_id = ? AND item_id = ?",
-            params![p.chapter, p.pos, p.quote, p.prefix, p.suffix, p.color, p.note, p.data, id, user, item],
+            params![
+                p.chapter,
+                p.pos,
+                p.quote.as_deref().map(|s| clip(s, MOST_QUOTE)),
+                p.prefix.as_deref().map(|s| clip(s, MOST_AROUND)),
+                p.suffix.as_deref().map(|s| clip(s, MOST_AROUND)),
+                p.color,
+                p.note.as_deref().map(|s| clip(s, MOST_WORDS)),
+                p.data,
+                id,
+                user,
+                item
+            ],
         )?;
         if n == 0 { Err(Error::NotFound) } else { Ok(()) }
     }

@@ -130,3 +130,10 @@ impl Page {
         }
     }
 }
+
+/// The width and height of a picture, from as much of its start as is given. None: it doesn't say there.
+pub fn picture_size(start: &[u8]) -> Option<(u32, u32)> {
+    let s = imagesize::blob_size(start).ok()?;
+    let side = |n: usize| u32::try_from(n).ok().filter(|&n| n > 0);
+    Some((side(s.width)?, side(s.height)?))
+}

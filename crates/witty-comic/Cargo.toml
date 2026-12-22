@@ -35,6 +35,8 @@ ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 sevenz-rust2 = { version = "0.28", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
 # Pure-Rust RAR 1.3 to 7 reader; the writer, encryption, recovery and rayon are left off.
 rars = { version = "0.13", default-features = false }
+# The width and height of a picture from its first bytes (MIT).
+imagesize = "0.14"
 # DjVu, decoded in Rust (MIT).
 djvu-rs = "=1.0.0-rc.3"
 # Draws DjVu pages as JPEG, and converts JPEG XL, TIFF and poster pictures.

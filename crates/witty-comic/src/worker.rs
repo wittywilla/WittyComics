@@ -46,6 +46,7 @@ const MODE_LIST: &str = "list";
 const MODE_UNPACK: &str = "unpack";
 const MODE_DJVU_PAGES: &str = "djvu-pages";
 const MODE_DJVU_DRAW: &str = "djvu-draw";
+const MODE_DJVU_SIZES: &str = "djvu-sizes";
 
 fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -150,6 +151,23 @@ fn run_code(args: &[String]) -> u8 {
             match crate::djvu::count_pages(Path::new(&unesc(&path))) {
                 Ok(n) => {
                     let _ = writeln!(out, "N\t{n}\nOK");
+                    0
+                }
+                Err(e) => {
+                    let _ = writeln!(out, "ERR {}", e.code());
+                    1
+                }
+            }
+        }
+        MODE_DJVU_SIZES => {
+            let Some(path) = line() else { return 1 };
+            watch_parent();
+            match crate::djvu::measure_pages(Path::new(&unesc(&path))) {
+                Ok(sizes) => {
+                    for (w, h) in sizes {
+                        let _ = writeln!(out, "S\t{w}\t{h}");
+                    }
+                    let _ = writeln!(out, "OK");
                     0
                 }
                 Err(e) => {
@@ -323,6 +341,17 @@ pub(crate) fn count_djvu_in_child(exe: &Path, path: &Path, cancel: &Cancel) -> R
     let request = format!("{}\n", esc(&path.to_string_lossy()));
     let a = ask(exe, MODE_DJVU_PAGES, &request, crate::djvu::COUNT_TIMEOUT, cancel)?;
     a.lines.iter().find_map(|l| l.strip_prefix("N\t")?.parse().ok()).ok_or(Error::WorkerGone)
+}
+
+/// Measures a DjVu book's pages in a child.
+pub(crate) fn measure_djvu_in_child(exe: &Path, path: &Path, cancel: &Cancel) -> Result<Vec<(u32, u32)>> {
+    let request = format!("{}\n", esc(&path.to_string_lossy()));
+    let a = ask(exe, MODE_DJVU_SIZES, &request, crate::djvu::COUNT_TIMEOUT, cancel)?;
+    let side = |l: &str| {
+        let (w, h) = l.strip_prefix("S\t")?.split_once('\t')?;
+        Some((w.parse().ok()?, h.parse().ok()?))
+    };
+    a.lines.iter().take(crate::MAX_COMIC_PAGES).map(|l| side(l).ok_or(Error::WorkerGone)).collect()
 }
 
 /// Draws one page of a DjVu book into `out` in a child.

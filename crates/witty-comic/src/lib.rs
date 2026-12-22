@@ -52,7 +52,7 @@ pub use kind::{Compression, Kind, base_name, is_later_volume, later_volumes, nam
 pub use names::{ListCache, comic_page_ext, is_web_page, natural_less, page_names, zip_page_names};
 #[cfg(feature = "library")]
 pub use open::{Comic, info_in_archive};
-pub use picture::{Page, Picture, sniff_picture};
+pub use picture::{Page, Picture, picture_size, sniff_picture};
 pub use proc::Cancel;
 pub use source::{Cursor, RandomAccess, read_exact_at, spool};
 pub use unpacked::{Runner, UnpackedComic, unpacked_page_bytes};
