@@ -61,11 +61,17 @@ async fn forget(app: Arc<App>, event: Event) -> Result<(), Problem> {
     Ok(app.state.heard(&event.r#type, &event.data)?)
 }
 
+/// Whether a change of an item of this kind may be a comic's. Everything that is added to any library is heard: a
+/// song is none of this module's, and costs no call. A server may call an item in a books library a video until it
+/// is described; the item itself is still checked after this.
+fn heard(kind: Option<&str>) -> bool {
+    kind.is_none_or(|k| k == scan::BOOK_KIND || k == scan::COMIC_KIND || k == "video")
+}
+
 /// A comic was added or changed: it gets a poster from its pages, if it has none of this file's.
 async fn poster(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
     let Ok(change) = serde_json::from_value::<ItemChange>(event.data) else { return Ok(()) };
-    // Everything that is added to any library is heard: a song or a film is none of this module's, and costs no call.
-    if change.kind.as_deref().is_some_and(|k| k != scan::BOOK_KIND && k != scan::COMIC_KIND) {
+    if !heard(change.kind.as_deref()) {
         return Ok(());
     }
     app.shelves.clear();
@@ -156,4 +162,17 @@ fn main() -> ExitCode {
         return witty_comic::worker::run(&args);
     }
     async_main()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::heard;
+
+    #[test]
+    fn an_item_called_a_video_is_looked_at() {
+        for kind in [None, Some("book"), Some("comic"), Some("video")] {
+            assert!(heard(kind), "{kind:?}");
+        }
+        assert!(!heard(Some("track")));
+    }
 }
