@@ -83,10 +83,9 @@ The view bundles WittyInk's kit at build time (`@wittywilla/wittyink`, git commi
 What the SDK and the host could not do, and what was done instead.
 
 - **The cache folder** is the host's (`WITTY_CACHE`). A host that gives none gets `<data>/cache`, which a backup leaves out.
-- **The child's memory** is held by the host on every system (`programLimits` for `bin/main`, 512 MB a run); on Linux the child also limits itself.
+- **The child's memory** is held by the host on every system (`programLimits` for `main`, which it starts again as a child; 512 MB a run); on Linux the child also limits itself.
 - **Not used yet:** `ItemFile.modified` for the cache key, `library.items.changed`, the `tool` condition on screens and `x-witty-enum-labels` in `settings.json` (the two entries below).
 
-- **The module's own program in `programs`.** The package's binary is `bin/<os>-<arch>/main`, which a manifest entry can't name without the platform; `bin/main` is declared, and the host must match it to the binary it started. Needs a name such as `self` in the schema.
 - **A comic's modification time.** `ItemFile` has `size` but no time, so the cache key is the size and a SHA-1 of the first and last 64 KiB of the file, which also costs two small reads.
 - **Posters** are made small: a page is decoded (every page format, HEIC, AVIF and JPEG 2000 included), fitted to 600 by 900 with Lanczos and put as JPEG; a page that can't be decoded is put as it is when it is 2 MB or less. Comics that aren't ZIPs get ComicInfo.xml and a poster only up to 512 MiB, because the file has to be copied to be read. A picture put by `putItemPicture` changes the item and the host says so again: the module remembers which file a poster came from (`posters` table) so it doesn't go round.
 - **Memory.** Idle the process is about 3 MB. It declares 512 MB because a converted page is decoded whole (a 25 megapixel limit, a 400 MB allocation limit in the decoders); the release profile is `opt-level = 3`.

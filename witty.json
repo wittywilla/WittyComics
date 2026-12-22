@@ -37,10 +37,10 @@
       "programs": [
         "tool:ddjvu",
         "tool:djvused",
-        "bin/main"
+        "main"
       ],
       "programLimits": {
-        "bin/main": { "memory": "512MB", "cpu": 1 }
+        "main": { "memory": "512MB", "cpu": 1 }
       }
     },
     {
@@ -146,12 +146,12 @@
       {
         "type": "library.item.added",
         "wake": true,
-        "kinds": ["book"]
+        "kinds": ["book", "comic"]
       },
       {
         "type": "library.item.changed",
         "wake": true,
-        "kinds": ["book"]
+        "kinds": ["book", "comic"]
       }
     ]
   },

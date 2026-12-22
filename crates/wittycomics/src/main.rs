@@ -63,7 +63,7 @@ async fn forget(app: Arc<App>, event: Event) -> Result<(), Problem> {
 async fn poster(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
     let Ok(change) = serde_json::from_value::<ItemChange>(event.data) else { return Ok(()) };
     // Everything that is added to any library is heard: a song or a film is none of this module's, and costs no call.
-    if change.kind.as_deref().is_some_and(|k| k != scan::BOOK_KIND) {
+    if change.kind.as_deref().is_some_and(|k| k != scan::BOOK_KIND && k != scan::COMIC_KIND) {
         return Ok(());
     }
     let _turn = POSTERS.acquire().await.map_err(model::Fail::failed)?;
