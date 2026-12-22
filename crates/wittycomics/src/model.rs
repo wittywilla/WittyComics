@@ -67,6 +67,29 @@ impl Fail {
     }
 }
 
+impl From<witty_comic::store::Error> for Fail {
+    fn from(e: witty_comic::store::Error) -> Self {
+        use witty_comic::store::Error as E;
+        match e {
+            E::NotFound => Fail::not_found(),
+            E::TooMany => {
+                let most = witty_comic::store::MAX_ANNOTATIONS;
+                Fail::new(409, "COMICS409", format!("a comic holds at most {most} annotations of one person"))
+            }
+            e => Fail::failed(e),
+        }
+    }
+}
+
+impl From<witty_comic::store::Refused> for Fail {
+    fn from(r: witty_comic::store::Refused) -> Self {
+        match r {
+            witty_comic::store::Refused::Bad(why) => Fail::bad(why),
+            witty_comic::store::Refused::TooLarge(why) => Fail::new(413, "COMICS413", why),
+        }
+    }
+}
+
 impl From<witty_comic::Error> for Fail {
     fn from(e: witty_comic::Error) -> Self {
         Self::from_comic(e)
@@ -106,6 +129,32 @@ pub struct Who {
 
 /// Who is asking, from what the host said with the call.
 pub fn who(cx: &witty::Cx) -> Result<Who, Fail> {
-    let p = cx.person().ok_or_else(|| Fail::new(401, "COMICS401", "sign in first"))?;
+    who_of(cx.person())
+}
+
+/// [`who`], for a person the host named. A profile that may not read is given nothing, as on the shelf.
+pub fn who_of(person: Option<&witty::module::Person>) -> Result<Who, Fail> {
+    let p = person.filter(|p| !p.id.is_empty()).ok_or_else(|| Fail::new(401, "COMICS401", "sign in first"))?;
+    if p.kinds_off.contains(&witty::module::PersonKindsOff::Read) {
+        return Err(Fail::not_found());
+    }
     Ok(Who { id: p.id.clone(), name: p.name.clone() })
+}
+
+#[cfg(test)]
+mod who_tests {
+    use super::*;
+
+    #[test]
+    fn a_profile_that_may_not_read_is_refused() {
+        let person = |off: serde_json::Value| {
+            serde_json::from_value::<witty::module::Person>(
+                serde_json::json!({"id": "7", "name": "A", "admin": false, "limited": true, "kindsOff": off}),
+            )
+            .unwrap()
+        };
+        assert_eq!(who_of(None).unwrap_err().status, 401);
+        assert_eq!(who_of(Some(&person(serde_json::json!(["read"])))).unwrap_err().status, 404);
+        assert_eq!(who_of(Some(&person(serde_json::json!(["game"])))).unwrap().id, "7");
+    }
 }

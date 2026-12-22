@@ -8,22 +8,19 @@
 //! The program that wires them to the SDK is `main.rs`, which is also the child that reads hostile
 //! archives.
 
-pub mod comicinfo;
 pub mod comics;
-pub mod export;
 pub mod model;
-pub mod named;
-pub mod places;
 pub mod ranges;
 pub mod routes;
 pub mod scan;
-pub mod shelf;
 #[cfg(test)]
 mod shelf_tests;
 pub mod sources;
 pub mod state;
-pub mod store;
 pub mod this;
+
+// Reading, the data model and its storage are the core crate's; the module is what stands between it and the server.
+pub use witty_comic::{comicinfo, export, named, places, shelf, store};
 
 /// Where the module keeps what it can make again (spooled and unpacked comics), in its data
 /// folder, outside `db/` and `files/`, which are what a backup takes.

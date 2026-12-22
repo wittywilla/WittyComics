@@ -5,7 +5,6 @@
 //! the formats it reads, and the words for its comics. The rest of the shelf is the same in every
 //! reader module.
 
-use crate::comics;
 use crate::model::Fail;
 use crate::scan;
 use crate::state::State;
@@ -19,37 +18,17 @@ pub const KINDS: &[&str] = &[scan::BOOK_KIND, scan::COMIC_KIND];
 /// One of its comics, and more of them.
 pub const NOUN: (&str, &str) = ("comic", "comics");
 /// The field with who wrote it.
+#[cfg(test)]
 pub const AUTHOR_FIELD: &str = "writer";
 /// What the person who wrote it is called.
 pub const AUTHOR: &str = "Writer";
-/// The field with what it is about.
-pub const ABOUT_FIELD: &str = "summary";
 /// The field with how long it is, and one of those and more.
 pub const LENGTH: (&str, &str, &str) = ("pages", "page", "pages");
 /// The picture that stands for one with no cover.
 pub const ICON: &str = "comic";
 
-/// The format of a file the module reads.
-pub fn format_id(name: &str) -> Option<&'static str> {
-    let low = name.to_lowercase();
-    let low = low.strip_suffix(".001").unwrap_or(&low);
-    if low.ends_with(".djv") {
-        return Some("djvu");
-    }
-    comics::FORMATS.into_iter().find(|f| low.strip_suffix(f).is_some_and(|rest| rest.ends_with('.')))
-}
-
-/// What a format is called.
-pub fn format_name(id: &str) -> &'static str {
-    match id {
-        "cbz" => "CBZ",
-        "cbr" => "CBR",
-        "cb7" => "CB7",
-        "cbt" => "CBT",
-        "djvu" => "DjVu",
-        _ => "Other",
-    }
-}
+pub use witty_comic::export::Mark;
+pub use witty_comic::formats::{format_id, format_name};
 
 /// Where a comic is in its series, in words.
 pub fn place_words(number: &str, volume: &str) -> String {
@@ -59,23 +38,6 @@ pub fn place_words(number: &str, volume: &str) -> String {
         (n, "") => format!("No. {n}"),
         (n, v) => format!("Volume {v}, no. {n}"),
     }
-}
-
-/// One of a person's notes, as the pages and the export show it.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Mark {
-    /// Its number.
-    pub id: i64,
-    /// `bookmark`, `highlight` or `ink`.
-    pub kind: String,
-    /// The page it is on, from 0.
-    pub chapter: i64,
-    /// What it quotes.
-    pub quote: String,
-    /// What the person wrote.
-    pub note: String,
-    /// Its colour.
-    pub color: String,
 }
 
 /// The person's notes in a comic, in the order of its pages.

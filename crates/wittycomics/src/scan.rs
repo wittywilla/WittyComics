@@ -7,7 +7,6 @@
 
 use crate::comics::{Comics, is_comic_name};
 use crate::model::Fail;
-use crate::named;
 use crate::ranges::{Fut, Hosting};
 use crate::store::Db;
 use serde_json::json;
@@ -16,6 +15,7 @@ use witty::{
     HostClient,
     module::{Describe, Described, Identified, Identify},
 };
+use witty_comic::describe::in_manga_folder;
 
 /// The kind of item a comic is, as the server's books library has it.
 pub const BOOK_KIND: &str = "book";
@@ -41,13 +41,6 @@ pub fn identify(r: &Identify) -> Identified {
     Identified { claim: true, kind: Some(BOOK_KIND.into()), files, ..Identified::default() }
 }
 
-/// Whether a folder of the path is called manga, as a hint that it reads right to left.
-fn in_manga_folder(path: &str) -> bool {
-    let mut parts: Vec<&str> = path.split(['/', '\\']).collect();
-    parts.pop(); // the file's own name
-    parts.iter().any(|p| p.eq_ignore_ascii_case("manga"))
-}
-
 /// What a comic says about itself: its ComicInfo.xml, and where it says nothing of its series, its file's name and
 /// where it is kept.
 pub async fn describe(comics: &Comics, host: &Arc<dyn Hosting>, r: &Describe) -> Result<Described, Fail> {
@@ -61,21 +54,8 @@ pub async fn describe(comics: &Comics, host: &Arc<dyn Hosting>, r: &Describe) ->
             Default::default()
         }
     };
-    let mut fields = info.fields();
     let path = files.first().map_or(r.path.as_str(), |f| if f.path.is_empty() { &f.name } else { &f.path });
-    let name = named::parse(path);
-    // The name's number is one of the name's series: it says nothing beside another.
-    if info.series.is_empty() {
-        for (field, value) in [("series", &name.series), ("number", &name.number), ("volume", &name.volume)] {
-            if !value.is_empty() && !fields.contains_key(field) {
-                fields.insert(field.into(), json!(value));
-            }
-        }
-    }
-    let title = info.display_title().or(Some(name.title).filter(|t| !t.is_empty()));
-    if !fields.contains_key("reading") && manga {
-        fields.insert("reading".into(), json!("rtl"));
-    }
+    let witty_comic::describe::Described { title, year, mut fields } = witty_comic::describe::describe(&info, path, manga);
     // A ZIP's directory says how many pages it has, for the price of the directory.
     if let Ok(o) = comics.open(host, &r.item).await
         && matches!(o.kind, witty_comic::Kind::Zip)
@@ -83,7 +63,7 @@ pub async fn describe(comics: &Comics, host: &Arc<dyn Hosting>, r: &Describe) ->
     {
         fields.insert("pages".into(), json!(pages));
     }
-    Ok(Described { title, year: info.year.or(name.year), fields: fields.into_iter().collect() })
+    Ok(Described { title, year, fields })
 }
 
 /// What setting a poster came to.
@@ -189,14 +169,5 @@ mod tests {
         assert_eq!(id("Book.CB7.001").files[0], "Book.CB7.002");
         assert!(!id("Comics/Some Book/Book 1.cb7.002").claim, "a later part is no comic of its own");
         assert!(id("a/Book.cb7").files.is_empty());
-    }
-
-    #[test]
-    fn a_folder_called_manga_is_right_to_left_and_a_file_is_not_a_folder() {
-        assert!(in_manga_folder("Books/Manga/Series/vol1.cbz"));
-        assert!(in_manga_folder("manga\\a.cbz"));
-        assert!(!in_manga_folder("manga.cbz"));
-        assert!(!in_manga_folder("Books/Comics/a.cbz"));
-        assert!(!in_manga_folder("Books/mangaka/a.cbz"));
     }
 }

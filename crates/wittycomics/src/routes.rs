@@ -246,7 +246,7 @@ async fn export_notes(witty::web::State(app): AppState, cx: Cx, Path(item): Path
     let me = who(&cx)?;
     // Only of a comic the person may see; its title is the host's.
     let it = cx.host().get_item(item_id(&item)?, &witty::host::GetItemParams::default()).await.map_err(|p| Fail::from_host(&p))?;
-    let book = crate::shelf::Book::of(&it);
+    let book = crate::sources::book_of(&it);
     let (name, text) = do_export(&app.state, &me, &item, &book.title, &book.by())?;
     let ascii: String = name.chars().map(|c| if c.is_ascii_graphic() && !matches!(c, '"' | '\\') || c == ' ' { c } else { '_' }).collect();
     let as_file = format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{}", crate::sources::escape(&name));

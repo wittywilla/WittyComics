@@ -13,14 +13,31 @@
 
 mod archive;
 mod cache;
+#[cfg(feature = "library")]
+pub mod comicinfo;
 pub mod convert;
+#[cfg(feature = "library")]
+pub mod describe;
 pub mod djvu;
 mod error;
+#[cfg(feature = "library")]
+pub mod export;
+pub mod formats;
 mod kind;
+#[cfg(feature = "library")]
+pub mod named;
 mod names;
+#[cfg(feature = "library")]
+mod open;
 mod picture;
+#[cfg(feature = "library")]
+pub mod places;
 mod proc;
+#[cfg(feature = "library")]
+pub mod shelf;
 mod source;
+#[cfg(feature = "store")]
+pub mod store;
 mod unpacked;
 mod volumes;
 pub mod worker;
@@ -31,6 +48,8 @@ pub use cache::{comic_dir, trim_cache};
 pub use error::{Error, Result};
 pub use kind::{Compression, Kind, base_name, is_later_volume, later_volumes, name_kind, sniff, sniff_source};
 pub use names::{ListCache, comic_page_ext, is_web_page, natural_less, page_names, zip_page_names};
+#[cfg(feature = "library")]
+pub use open::{Comic, info_in_archive};
 pub use picture::{Page, Picture, sniff_picture};
 pub use proc::Cancel;
 pub use source::{Cursor, RandomAccess, read_exact_at, spool};

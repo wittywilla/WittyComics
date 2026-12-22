@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-//! WittyComics' own database: a SQLite file in the module's data folder (`db/comics.db`, which a
-//! backup takes). It holds what each person keeps for a comic (annotations), the reader settings
+//! The reader's database: a SQLite file in a folder the caller names (`db/comics.db`; the format
+//! is in docs/DATA.md). It holds what each person keeps for a comic (annotations), the reader settings
 //! of each person (choices per comic, in one small document), and which comics got their poster
 //! from this module. People and items are the server's ids, as they are.
 
-use crate::model::Fail;
+use crate::places::Place;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -62,14 +63,24 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
-impl From<Error> for Fail {
-    fn from(e: Error) -> Self {
-        match e {
-            Error::NotFound => Fail::not_found(),
-            Error::TooMany => Fail::new(409, "COMICS409", format!("a comic holds at most {MAX_ANNOTATIONS} annotations of one person")),
-            e => Fail::failed(e),
-        }
-    }
+/// The places' table.
+const PLACES: &str = "CREATE TABLE IF NOT EXISTS places (
+	   user_id TEXT NOT NULL,
+	   item_id TEXT NOT NULL,
+	   position REAL NOT NULL DEFAULT 0,
+	   total REAL NOT NULL DEFAULT 0,
+	   done INTEGER NOT NULL DEFAULT 0,
+	   at INTEGER NOT NULL,
+	   PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
+	 CREATE INDEX IF NOT EXISTS places_item ON places(item_id);";
+
+/// Why an annotation isn't taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// It isn't one: what is wrong.
+    Bad(String),
+    /// Its data is larger than it may be.
+    TooLarge(String),
 }
 
 const MIGRATIONS: &[&str] = &[
@@ -95,7 +106,7 @@ const MIGRATIONS: &[&str] = &[
 	 CREATE TABLE IF NOT EXISTS posters (
 	   item_id TEXT PRIMARY KEY,
 	   key TEXT NOT NULL);",
-    crate::places::TABLE,
+    PLACES,
 ];
 
 /// An annotation as the reader's kit has it (WittyInk's `Ann`).
@@ -178,9 +189,9 @@ fn too_long(s: &str, most: usize) -> bool {
 
 impl NewAnnotation {
     /// Whether it can be kept, or what is wrong with it.
-    pub fn check(&self) -> Result<(), Fail> {
+    pub fn check(&self) -> Result<(), Refused> {
         if !matches!(self.kind.as_str(), "bookmark" | "highlight" | "ink") {
-            return Err(Fail::bad("kind is bookmark, highlight or ink"));
+            return Err(Refused::Bad("kind is bookmark, highlight or ink".into()));
         }
         let patch = AnnotationPatch {
             chapter: Some(self.chapter),
@@ -198,9 +209,9 @@ impl NewAnnotation {
 
 impl AnnotationPatch {
     /// Whether it can be kept, or what is wrong with it.
-    pub fn check(&self) -> Result<(), Fail> {
+    pub fn check(&self) -> Result<(), Refused> {
         if self.pos.is_some_and(|p| !p.is_finite()) || self.chapter.is_some_and(|c| c < 0) {
-            return Err(Fail::bad("chapter and pos are numbers, and the page isn't below 0"));
+            return Err(Refused::Bad("chapter and pos are numbers, and the page isn't below 0".into()));
         }
         for (name, v, most) in [
             ("quote", &self.quote, MAX_QUOTE),
@@ -210,11 +221,11 @@ impl AnnotationPatch {
             ("note", &self.note, MAX_NOTE),
         ] {
             if v.as_deref().is_some_and(|s| too_long(s, most)) {
-                return Err(Fail::bad(format!("{name} is at most {most} bytes")));
+                return Err(Refused::Bad(format!("{name} is at most {most} bytes")));
             }
         }
         if self.data.as_deref().is_some_and(|d| too_long(d, MAX_INK)) {
-            return Err(Fail::new(413, "COMICS413", format!("an annotation's data is at most {} KB", MAX_INK >> 10)));
+            return Err(Refused::TooLarge(format!("an annotation's data is at most {} KB", MAX_INK >> 10)));
         }
         Ok(())
     }
@@ -268,12 +279,12 @@ impl Db {
         Ok(db)
     }
 
-    pub(crate) fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
+    fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Now, in Unix seconds.
-    pub(crate) fn seconds(&self) -> i64 {
+    fn seconds(&self) -> i64 {
         (self.now)() / 1000
     }
 
@@ -393,6 +404,40 @@ impl Db {
     #[doc(hidden)]
     pub fn count(&self, sql: &str) -> i64 {
         self.c().query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+}
+
+impl Db {
+    /// Every place a person has.
+    pub fn places(&self, user: &str) -> Result<HashMap<String, Place>, Error> {
+        let c = self.c();
+        let mut q = c.prepare_cached("SELECT item_id, position, total, done, at FROM places WHERE user_id = ?")?;
+        let rows =
+            q.query_map([user], |r| Ok((r.get(0)?, Place { position: r.get(1)?, total: r.get(2)?, done: r.get(3)?, at: r.get(4)? })))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The person's place in one book.
+    pub fn place(&self, user: &str, item: &str) -> Result<Option<Place>, Error> {
+        let c = self.c();
+        let one = c
+            .query_row("SELECT position, total, done, at FROM places WHERE user_id = ? AND item_id = ?", params![user, item], |r| {
+                Ok(Place { position: r.get(0)?, total: r.get(1)?, done: r.get(2)?, at: r.get(3)? })
+            })
+            .optional()?;
+        Ok(one)
+    }
+
+    /// Keeps the person's place, replacing the one before.
+    pub fn put_place(&self, user: &str, item: &str, p: &Place) -> Result<(), Error> {
+        let at = self.seconds();
+        self.c().execute(
+            "INSERT INTO places(user_id, item_id, position, total, done, at) VALUES(?, ?, ?, ?, ?, ?)
+             ON CONFLICT(user_id, item_id) DO UPDATE SET
+               position = excluded.position, total = excluded.total, done = excluded.done, at = excluded.at",
+            params![user, item, p.position, p.total, p.done, at],
+        )?;
+        Ok(())
     }
 }
 

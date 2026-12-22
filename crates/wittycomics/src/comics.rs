@@ -22,13 +22,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use witty_comic::djvu::{Djvu, DjvuTools, LOOK_AGAIN};
-use witty_comic::{Cancel, Error as ComicError, Kind, Page, Runner, UnpackedComic, Want, ZipComic};
-
-/// The formats the reader view opens.
-pub const FORMATS: [&str; 5] = ["cbz", "cbr", "cb7", "cbt", "djvu"];
-
-/// The file name endings the scan claims: the formats, and `.djv`, which DjVu books also use.
-pub const EXTENSIONS: [&str; 7] = [".cbz", ".cbr", ".cb7", ".cb7.001", ".cbt", ".djvu", ".djv"];
+pub use witty_comic::formats::{EXTENSIONS, FORMATS, is_comic_name};
+use witty_comic::{Cancel, Error as ComicError, Kind, Page, Runner, UnpackedComic, ZipComic};
 
 /// How long what was learned about an item (its kind and key) is kept: the reader asks with every
 /// page, and the file is read again for its key after this.
@@ -126,12 +121,6 @@ pub fn safe_name(name: &str) -> String {
     }
     // The ending stays: it says what the file is, and which part of a split archive.
     s.chars().take(104).chain(s.chars().skip(long - 16)).collect()
-}
-
-/// Whether a file name has one of the endings of a comic.
-pub fn is_comic_name(name: &str) -> bool {
-    let low = name.to_lowercase();
-    EXTENSIONS.iter().any(|e| low.ends_with(e))
 }
 
 impl Comics {
@@ -338,7 +327,7 @@ impl Comics {
             _ => {
                 let path = self.spooled(host, item, &o, SCAN_SPOOL_MAX).await?;
                 let (root, key, runner) = (self.root()?.to_path_buf(), o.key.clone(), self.runner.clone());
-                blocking(move || unpack_info(&runner, &path, &root, &key, &cancel)).await?
+                blocking(move || witty_comic::info_in_archive(&runner, &path, &root, &key, &cancel)).await?
             }
         };
         Ok(bytes.map(|b| comicinfo::parse(&b)))
@@ -373,22 +362,4 @@ impl Comics {
         }
         Ok(Some((page, o.key.clone())))
     }
-}
-
-/// Takes ComicInfo.xml out of an archive file with a child, if it has one.
-fn unpack_info(runner: &Runner, path: &Path, root: &Path, key: &str, cancel: &Cancel) -> Result<Option<Vec<u8>>, ComicError> {
-    let listing = runner.list(path, witty_comic::SCAN_BUDGET, cancel)?;
-    let Some(name) = listing.names().find(|n| n.to_ascii_lowercase().rsplit('/').next() == Some("comicinfo.xml")).map(str::to_string)
-    else {
-        return Ok(None);
-    };
-    let dir = witty_comic::comic_dir(root, key);
-    std::fs::create_dir_all(&dir)?;
-    let out = dir.join("comicinfo.xml");
-    let _ = std::fs::remove_file(&out);
-    let want = [Want { name, out: "comicinfo.xml".into() }];
-    runner.unpack(path, &dir, &want, comicinfo::MAX_BYTES, witty_comic::LIST_TIMEOUT, cancel)?;
-    let bytes = std::fs::read(&out)?;
-    let _ = std::fs::remove_file(&out);
-    Ok(Some(bytes))
 }

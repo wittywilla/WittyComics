@@ -11,7 +11,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# The library's model of a comic: opening a file, ComicInfo.xml, file names, its shelf, places and notes as a file.
+library = ["dep:serde", "dep:serde_json"]
+# Annotations, places and reader settings kept in a SQLite database.
+store = ["library", "dep:rusqlite"]
+
 [dependencies]
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 # ZIP is read in place; only stored and deflate pages (what comics use).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tar = { version = "0.4", default-features = false }
