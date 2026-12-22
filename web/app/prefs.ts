@@ -39,10 +39,10 @@ export type Failure = { message: string; code?: string; status?: number; fix?: s
 export function failureText(f: Failure | undefined, format = ''): { title: string; body: string } {
   switch (f?.code) {
     case 'needsdjvu':
-      return { title: 'This DjVu book needs DjVuLibre on the server', body: f.fix || 'Ask the server\'s administrator to install DjVuLibre. The book is still in the library and can be downloaded.' }
+      return { title: 'This DjVu book needs DjVuLibre', body: f.fix || 'DjVu books are drawn with DjVuLibre, which isn\'t installed here. The file itself is untouched.' }
     case 'WM4015':
     case 'WM4019':
-      return { title: 'No reader for this format', body: `WittyComics has no reader for ${format ? `${format.toUpperCase()} files` : 'this kind of file'}. Another reader module may open it; an administrator adds modules in Settings.` }
+      return { title: 'No reader for this format', body: `WittyComics has no reader for ${format ? `${format.toUpperCase()} files` : 'this kind of file'}. Another reader module may open it.` }
     case 'encrypted':
       return { title: 'This comic can\'t be opened', body: 'It is locked with a password.' }
     case 'damaged':
@@ -51,7 +51,7 @@ export function failureText(f: Failure | undefined, format = ''): { title: strin
       break
     default:
       if (!f) break
-      return { title: 'This comic can\'t be opened right now', body: f.status === 404 ? 'It was removed from the library, or this profile may not open it.' : 'The server couldn\'t take it apart. Try again in a moment.' }
+      return { title: 'This comic can\'t be opened right now', body: f.status === 404 ? 'It was moved or removed, or you may not open it.' : 'It couldn\'t be taken apart. Try again in a moment.' }
   }
-  return { title: 'This comic has no pages that can be shown', body: 'The file may be damaged, or hold no pictures the server can read.' }
+  return { title: 'This comic has no pages that can be shown', body: 'The file may be damaged, or hold no pictures that can be read.' }
 }

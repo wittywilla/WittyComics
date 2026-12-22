@@ -181,7 +181,7 @@ export default function ComicReader() {
   const missing = (n: number) => (
     <div key={`missing-${n}`} className="comic-missing" role="img" aria-label={`Page ${n + 1} can't be shown`}>
       <b>Page {n + 1} can't be shown</b>
-      <span>The server couldn't read this page, or it is a picture of a kind that can't be shown here.</span>
+      <span>This page couldn't be read, or it is a picture of a kind that can't be shown here.</span>
       <button type="button" className="btn sm" onClick={retry}>Try again</button>
     </div>
   )
