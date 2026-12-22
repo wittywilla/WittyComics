@@ -374,3 +374,21 @@ async fn real_djvulibre_draws_a_page_through_the_module() {
     assert!(p.content_type == "image/jpeg" && p.bytes.starts_with(&[0xff, 0xd8, 0xff]));
     assert_eq!(c.page(&h, "3", 1).await.unwrap_err().code, "nopage");
 }
+
+#[tokio::test]
+async fn a_comic_split_into_7z_volumes_opens_and_says_when_a_part_is_missing() {
+    let (s, d) = (Server::new(), tempfile::tempdir().unwrap());
+    let part = |n: u8| (format!("Strip.cb7.00{n}"), fixture(&format!("book.cb7.00{n}")));
+    // In no order: the first volume is the comic whatever the order.
+    s.put("1", vec![part(2), part(1), part(3)]);
+    s.put("2", vec![part(1), part(2)]);
+    s.put("3", vec![part(2), part(3)]);
+    let (h, c) = (host(&s), comics(d.path()));
+    assert_eq!(c.info(&h, "1").await.unwrap(), 3);
+    let page = c.page(&h, "1", 2).await.unwrap();
+    assert_eq!((page.content_type, page.bytes.len()), ("image/png", 3008));
+    for item in ["2", "3"] {
+        let f = c.info(&h, item).await.unwrap_err();
+        assert_eq!((f.status, f.code), (422, "missingpart"), "{item}");
+    }
+}

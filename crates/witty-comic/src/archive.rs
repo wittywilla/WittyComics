@@ -8,6 +8,7 @@
 use crate::error::{Error, Result};
 use crate::kind::{Compression, Kind, SNIFF_LEN, sniff};
 use crate::source::Cursor;
+use crate::volumes::Joined;
 use crate::zipcomic::check_zip_directory;
 use crate::{MAX_DICTIONARY, MAX_ENTRIES, MAX_NAME_LEN, MAX_RATIO, MAX_UNPACKED, RATIO_FLOOR};
 use std::collections::{HashMap, HashSet};
@@ -258,11 +259,15 @@ fn name_of(p: &Path) -> String {
 pub fn list_path(p: &Path, budget: u64) -> Result<Listing> {
     guarded(|| {
         let (file, head) = head_of(p)?;
-        let archive_len = file.metadata()?.len();
+        let mut archive_len = file.metadata()?.len();
         let kind = sniff(&head, &name_of(p));
         let mut l = Lister::default();
         match kind {
-            Kind::SevenZ => list_7z(file, &mut l)?,
+            Kind::SevenZ => {
+                let joined = Joined::open(p)?;
+                archive_len = joined.len();
+                list_7z(joined, &mut l)?;
+            }
             Kind::Zip => list_zip(file, &mut l)?,
             Kind::Rar => list_rar(p, &mut l)?,
             Kind::Tar => list_tar(file, None, budget, &mut l)?,
@@ -278,7 +283,7 @@ pub fn list_path(p: &Path, budget: u64) -> Result<Listing> {
 
 const SEVENZ_MEMORY_KB: usize = (MAX_DICTIONARY / 1024) as usize;
 
-fn open_7z(file: File) -> Result<sevenz_rust2::ArchiveReader<BufReader<File>>> {
+fn open_7z(file: Joined) -> Result<sevenz_rust2::ArchiveReader<BufReader<Joined>>> {
     sevenz_rust2::ArchiveReader::new_with_memory_limit(BufReader::new(file), sevenz_rust2::Password::empty(), SEVENZ_MEMORY_KB)
         .map_err(|e| sevenz_err(&e))
 }
@@ -292,7 +297,7 @@ fn sevenz_link(e: &sevenz_rust2::ArchiveEntry) -> bool {
     (a & 0x400 != 0) || (a & 0x8000 != 0 && (a >> 16) & 0o170000 == 0o120000)
 }
 
-fn list_7z(file: File, l: &mut Lister) -> Result<()> {
+fn list_7z(file: Joined, l: &mut Lister) -> Result<()> {
     let r = open_7z(file)?;
     for f in &r.archive().files {
         if f.is_directory || f.is_anti_item || sevenz_link(f) {
@@ -304,7 +309,7 @@ fn list_7z(file: File, l: &mut Lister) -> Result<()> {
     Ok(())
 }
 
-fn unpack_7z(file: File, u: &mut Unpacker) -> Result<()> {
+fn unpack_7z(file: Joined, u: &mut Unpacker) -> Result<()> {
     let mut r = open_7z(file)?;
     // Files in one solid block can only be reached by decoding what's before them. So a block
     // with nothing wanted left in it is abandoned, and one that has something is read through.
@@ -889,7 +894,7 @@ pub fn unpack_path(p: &Path, dst: &Path, want: &[Want], limit: u64) -> Result<Ve
             buf: Vec::new(),
         };
         match sniff(&head, &name_of(p)) {
-            Kind::SevenZ => unpack_7z(file, &mut u)?,
+            Kind::SevenZ => unpack_7z(Joined::open(p)?, &mut u)?,
             Kind::Zip => unpack_zip(file, &mut u)?,
             Kind::Rar => unpack_rar(p, &mut u)?,
             Kind::Tar => unpack_tar(file, None, &mut u)?,

@@ -28,7 +28,7 @@ use witty_comic::{Cancel, Error as ComicError, Kind, Page, Runner, UnpackedComic
 pub const FORMATS: [&str; 5] = ["cbz", "cbr", "cb7", "cbt", "djvu"];
 
 /// The file name endings the scan claims: the formats, and `.djv`, which DjVu books also use.
-pub const EXTENSIONS: [&str; 6] = [".cbz", ".cbr", ".cb7", ".cbt", ".djvu", ".djv"];
+pub const EXTENSIONS: [&str; 7] = [".cbz", ".cbr", ".cb7", ".cb7.001", ".cbt", ".djvu", ".djv"];
 
 /// How long what was learned about an item (its kind and key) is kept: the reader asks with every
 /// page, and the file is read again for its key after this.
@@ -69,6 +69,11 @@ impl Opened {
     /// The comic's own file.
     pub fn file(&self) -> &FileRef {
         &self.files[self.main]
+    }
+
+    /// The size of all its files: what a copy of it takes.
+    pub fn size(&self) -> u64 {
+        self.files.iter().map(|f| f.size).sum()
     }
 }
 
@@ -115,7 +120,12 @@ pub fn safe_name(name: &str) -> String {
     if s.is_empty() || s == "." || s == ".." || s.starts_with('-') {
         s.insert(0, '_');
     }
-    s.chars().take(120).collect()
+    let long = s.chars().count();
+    if long <= 120 {
+        return s;
+    }
+    // The ending stays: it says what the file is, and which part of a split archive.
+    s.chars().take(104).chain(s.chars().skip(long - 16)).collect()
 }
 
 /// Whether a file name has one of the endings of a comic.
@@ -146,10 +156,10 @@ impl Comics {
     /// and its key. What is learned is kept for a minute for as long as the files keep their sizes.
     pub async fn open(&self, host: &Arc<dyn Hosting>, item: &str) -> Result<Arc<Opened>, Fail> {
         let files = host.files(item).await?;
-        let main = files
-            .iter()
-            .position(|f| !witty_comic::is_later_volume(&safe_name(&f.name)))
-            .ok_or_else(|| Fail::new(404, "COMICS404", "this item has no comic file"))?;
+        let main = files.iter().position(|f| !witty_comic::is_later_volume(&safe_name(&f.name))).ok_or_else(|| match files.is_empty() {
+            true => Fail::new(404, "COMICS404", "this item has no comic file"),
+            false => Fail::from_comic(ComicError::MissingPart),
+        })?;
         let sizes = |fs: &[FileRef]| fs.iter().map(|f| (f.index, f.size)).collect::<Vec<_>>();
         if let Some((at, o)) = lock(&self.opened).get(item)
             && at.elapsed() < OPENED_KEPT
@@ -207,11 +217,14 @@ impl Comics {
     async fn spooled(&self, host: &Arc<dyn Hosting>, item: &str, o: &Opened, most: u64) -> Result<PathBuf, Fail> {
         let root = self.root()?;
         let dir = root.join("spool").join(&o.key);
+        if o.files.len() > witty_comic::MAX_VOLUMES as usize {
+            return Err(Fail::from_comic(ComicError::TooMany));
+        }
         let total: u64 = o.files.iter().map(|f| f.size).sum();
         if total > most {
             return Err(Fail::from_comic(ComicError::TooBig));
         }
-        let wanted: Vec<(PathBuf, FileRef)> = o.files.iter().take(32).map(|f| (dir.join(safe_name(&f.name)), f.clone())).collect();
+        let wanted: Vec<(PathBuf, FileRef)> = o.files.iter().map(|f| (dir.join(safe_name(&f.name)), f.clone())).collect();
         let whole = |w: &[(PathBuf, FileRef)]| w.iter().all(|(p, f)| std::fs::metadata(p).is_ok_and(|m| m.len() == f.size));
         if !whole(&wanted) {
             let _turn = self.spooling.lock().await;
@@ -321,7 +334,7 @@ impl Comics {
                 blocking(move || ZipComic::open(remote)?.read_named(is_info, comicinfo::MAX_BYTES)).await?
             }
             Kind::Djvu | Kind::Unknown => None,
-            _ if o.file().size > SCAN_SPOOL_MAX || self.root.is_none() => None,
+            _ if o.size() > SCAN_SPOOL_MAX || self.root.is_none() => None,
             _ => {
                 let path = self.spooled(host, item, &o, SCAN_SPOOL_MAX).await?;
                 let (root, key, runner) = (self.root()?.to_path_buf(), o.key.clone(), self.runner.clone());
@@ -335,7 +348,7 @@ impl Comics {
     /// first. `None` when there is none, it is larger than [`POSTER_MAX`] (only a picture that can be decoded is made smaller), isn't a picture a browser shows, or the comic is too large to look into.
     pub async fn cover(&self, host: &Arc<dyn Hosting>, item: &str) -> Result<Option<(Page, String)>, Fail> {
         let o = self.open(host, item).await?;
-        if !matches!(o.kind, Kind::Zip) && (o.file().size > SCAN_SPOOL_MAX || self.root.is_none()) {
+        if !matches!(o.kind, Kind::Zip) && (o.size() > SCAN_SPOOL_MAX || self.root.is_none()) {
             return Ok(None);
         }
         let want = if matches!(o.kind, Kind::Zip) { self.comic_info(host, item).await?.and_then(|i| i.cover).unwrap_or(0) } else { 0 };

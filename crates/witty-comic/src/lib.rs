@@ -22,13 +22,14 @@ mod picture;
 mod proc;
 mod source;
 mod unpacked;
+mod volumes;
 pub mod worker;
 mod zipcomic;
 
 pub use archive::{Entry, Listing, Want, Written, clean_name, list_path, unpack_path};
 pub use cache::{comic_dir, trim_cache};
 pub use error::{Error, Result};
-pub use kind::{Compression, Kind, base_name, is_later_volume, name_kind, sniff, sniff_source};
+pub use kind::{Compression, Kind, base_name, is_later_volume, later_volumes, name_kind, sniff, sniff_source};
 pub use names::{ListCache, comic_page_ext, is_web_page, natural_less, page_names, zip_page_names};
 pub use picture::{Page, Picture, sniff_picture};
 pub use proc::Cancel;
@@ -52,6 +53,10 @@ pub const RATIO_FLOOR: u64 = 1 << 30;
 pub const MAX_NAME_LEN: usize = 1024;
 /// The most memory a compressed file may ask for to decode its window or dictionary.
 pub const MAX_DICTIONARY: u64 = 2 << 30;
+/// How many parts a split archive may have.
+pub const MAX_VOLUMES: u32 = 64;
+/// How large the parts of a split archive may be together.
+pub const MAX_VOLUMES_BYTES: u64 = 8 << 30;
 /// How many pages one comic lists. Sorting is the slowest part of opening a comic, and an
 /// archive can hold millions of (empty) entries.
 pub const MAX_COMIC_PAGES: usize = 50_000;

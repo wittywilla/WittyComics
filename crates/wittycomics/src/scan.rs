@@ -33,7 +33,10 @@ pub fn identify(r: &Identify) -> Identified {
     }
     // No title: the server's own reading of the name (series, number, year) stands unless the
     // comic says better in describe.
-    Identified { claim: true, kind: Some(BOOK_KIND.into()), ..Identified::default() }
+    // The later parts of a split comic belong to the first. The host leaves out the names no file has.
+    let folder = &r.path[..r.path.len() - name.len()];
+    let files = witty_comic::later_volumes(name).into_iter().map(|n| format!("{folder}{n}")).collect();
+    Identified { claim: true, kind: Some(BOOK_KIND.into()), files, ..Identified::default() }
 }
 
 /// Whether a folder of the path is called manga, as a hint that it reads right to left.
@@ -157,9 +160,21 @@ mod tests {
             let i = id(p);
             assert!(i.claim && i.kind.as_deref() == Some("book") && i.title.is_none(), "{p}");
         }
-        for p in ["a/Book.epub", "b.pdf", "c.zip", "d.rar", "cbz", "x.cbz.txt", "a/b.part2.rar"] {
+        for p in ["a/Book.epub", "b.pdf", "c.zip", "d.rar", "cbz", "x.cbz.txt", "a/b.part2.rar", "movie.001", "a.zip.001", "a.7z.001"] {
             assert!(!id(p).claim, "{p}");
         }
+    }
+
+    #[test]
+    fn the_first_part_of_a_split_comic_brings_the_others() {
+        let i = id("Comics/Some Book/Book 1.cb7.001");
+        assert!(i.claim);
+        assert_eq!(i.files.len(), 63);
+        assert_eq!(i.files[0], "Comics/Some Book/Book 1.cb7.002");
+        assert_eq!(i.files[62], "Comics/Some Book/Book 1.cb7.064");
+        assert_eq!(id("Book.CB7.001").files[0], "Book.CB7.002");
+        assert!(!id("Comics/Some Book/Book 1.cb7.002").claim, "a later part is no comic of its own");
+        assert!(id("a/Book.cb7").files.is_empty());
     }
 
     #[test]

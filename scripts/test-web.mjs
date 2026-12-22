@@ -56,12 +56,14 @@ test('witty.json declares the view the build makes, and the page holds nothing a
 test('the reader claims, the scan claims and the code reads the same formats', () => {
   const rust = text('crates/wittycomics/src/comics.rs')
   const formats = /FORMATS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\w+)"/g).map((s) => s.slice(1, -1))
-  const exts = /EXTENSIONS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\.\w+)"/g).map((s) => s.slice(1, -1))
+  const exts = /EXTENSIONS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\.[\w.]+)"/g).map((s) => s.slice(1, -1))
   const reader = manifest.extends.readers
   assert.equal(reader.length, 1)
   assert.deepEqual([...reader[0].formats].sort(), [...formats].sort())
   assert.equal(reader[0].view, 'read')
-  assert.deepEqual([...manifest.extends.scan.extensions].sort(), [...exts].sort())
+  // A manifest names only the last ending, so the host sends every .001 and the module takes the comics among them.
+  const sent = [...new Set(exts.map((e) => e.slice(e.lastIndexOf('.'))))]
+  assert.deepEqual([...manifest.extends.scan.extensions].sort(), sent.sort())
   assert.deepEqual(manifest.extends.scan.libraryKinds, ['books'])
   assert.ok(manifest.extends.scan.identify && manifest.extends.scan.describe)
   const kit = text('web/witty-reader.js')
