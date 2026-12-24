@@ -54,7 +54,7 @@ test('witty.json declares the view the build makes, and the page holds nothing a
 })
 
 test('the reader claims, the scan claims and the code reads the same formats', () => {
-  const rust = text('crates/wittycomics/src/comics.rs')
+  const rust = text('crates/witty-comic/src/formats.rs')
   const formats = /FORMATS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\w+)"/g).map((s) => s.slice(1, -1))
   const exts = /EXTENSIONS: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].match(/"(\.[\w.]+)"/g).map((s) => s.slice(1, -1))
   const reader = manifest.extends.readers
@@ -82,7 +82,7 @@ test('every route the view calls is one api.json documents, and the host\'s four
   // The kit's own operation ids (WittyInk kit/host.ts `OP`) are the module's, except the dictionary a comic hasn't.
   const kit = readFileSync(join(root, 'node_modules/@wittywilla/wittyink/kit/host.ts'), 'utf8')
   for (const m of /export const OP = \{([^}]*)\}/.exec(kit)[1].matchAll(/(\w+): '(\w+)'/g)) if (m[2] !== 'define') used.add(m[2])
-  assert.deepEqual([...used].sort(), ['addAnnotation', 'getPlace', 'getReaderSettings', 'listAnnotations', 'putPlace', 'putReaderSettings', 'removeAnnotation', 'updateAnnotation'])
+  assert.deepEqual([...used].sort(), ['addAnnotation', 'addNotesFile', 'getPlace', 'getReaderSettings', 'listAnnotations', 'putPlace', 'putReaderSettings', 'removeAnnotation', 'saveNotesFile', 'updateAnnotation'])
   for (const id of used) assert.equal(documented.get(id)?.op['x-witty-auth'], 'user', `${id} is called by the person`)
   for (const id of ['readerInfo', 'readerPage', 'readerChapter', 'readerSearch']) assert.equal(documented.get(id).op['x-witty-auth'], 'host', id)
   // Every operation has the problem answers it can give, and the Problem schema is the module's one shape.
