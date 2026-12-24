@@ -20,9 +20,10 @@
 .comic-stage:not(:has(img.ready, .comic-missing))::before { content: ''; position: absolute; top: 50%; left: 50%; width: var(--sp-8, 32px); height: var(--sp-8, 32px); margin: calc(var(--sp-8, 32px) / -2); border-radius: 50%; border: 3px solid color-mix(in srgb, var(--fg, #fff) 20%, transparent); border-top-color: var(--accent, #7c5cff); animation: comic-wait .9s linear infinite; }
 @keyframes comic-wait { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .comic-stage:not(:has(img.ready, .comic-missing))::before { animation-duration: 3s; } }
-/* A page the server couldn't give, and a comic with none: words on the page, never a blank. */
-.comic-missing { display: grid; justify-items: center; align-content: center; gap: var(--sp-2, 8px); min-height: 40vh; width: min(100%, 900px); padding: var(--sp-6, 24px); text-align: center; color: var(--fg-2, #c9ccd4); }
-.comic-missing b { color: var(--fg, #fff); font-size: var(--text-lg, 18px); }
+/* A page the server couldn't give, and a comic with none: words on the page, never a blank. The page behind them is
+   black in both of the app's looks, so they are light in both. */
+.comic-missing { display: grid; justify-items: center; align-content: center; gap: var(--sp-2, 8px); min-height: 40vh; width: min(100%, 900px); padding: var(--sp-6, 24px); text-align: center; color: #c9ccd4; }
+.comic-missing b { color: #fff; font-size: var(--text-lg, 18px); }
 .comic-stage .comic-missing { width: auto; max-width: 100%; }
 .comic-missing.whole { position: absolute; inset: 0; width: auto; }
 .comic-strip:focus { outline: none; }

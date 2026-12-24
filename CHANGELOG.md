@@ -7,6 +7,7 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 
 ### What's new
 
+- What the comic reader says on its black page can be read in the light look too.
 - A first page that can’t be read gives no cover instead of a broken picture.
 - **Settings read as plain words:** every choice has a name, and explanations are full sentences.
 - A plain first page gives way to the first of the next few with a drawing; a picture lying beside a comic stays its cover.
