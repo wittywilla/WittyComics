@@ -162,13 +162,16 @@ pub async fn do_get_place(state: &State, host: &Arc<dyn Hosting>, who: &Who, ite
     Ok((200, state.db()?.place(&who.id, item)?.map_or_else(|| json!({}), |p| json!({"place": p}))))
 }
 
+/// A place a reader sent. An object only: a list would be read as one too, the start of the comic.
+pub fn place_of(body: &[u8]) -> Option<Place> {
+    let sent: serde_json::Map<String, Value> = serde_json::from_slice(body).ok()?;
+    serde_json::from_value(Value::Object(sent)).ok().filter(Place::fits)
+}
+
 /// PUT /reader/{item}/place: the reader keeps where the person is, in a comic they may see.
 pub async fn do_put_place(state: &State, host: &Arc<dyn Hosting>, who: &Who, item: &str, b: &[u8]) -> Done {
     let item = item_id(item)?;
-    let place: Place = body(b)?;
-    if !place.fits() {
-        return Err(Fail::bad("that isn't a place in a comic"));
-    }
+    let place = place_of(b).ok_or_else(|| Fail::bad("that isn't a place in a comic"))?;
     host.files(item).await?;
     state.db()?.put_place(&who.id, item, &place)?;
     Ok((200, json!({})))
