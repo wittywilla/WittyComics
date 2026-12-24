@@ -64,7 +64,7 @@ impl State {
                 Ok(db)
             }
             Err(e) => {
-                tracing::error!(cat = "library", err = %e, "its database can't be reached");
+                tracing::error!(cat = "library", "WittyComics can't open its own database: {e}");
                 Err(Fail::new(503, "COMICS503", "WittyComics can't reach its data right now"))
             }
         }
@@ -113,7 +113,7 @@ impl State {
             && let Some(user) = data.get("user").and_then(Value::as_str).filter(|u| !u.is_empty())
         {
             self.db()?.forget_user(user)?;
-            tracing::info!(cat = "library", user, "an account's annotations and settings went with it");
+            tracing::info!(cat = "library", "the annotations and settings of the removed account {user} were removed too");
         }
         if kind == witty::events::LIBRARY_ITEM_REMOVED
             && let Some(item) = data.get("item").and_then(Value::as_str).filter(|i| !i.is_empty())
