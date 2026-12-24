@@ -7,6 +7,7 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 
 ### What's new
 
+- **With no books library the shelf says so**, and an administrator has a button to add one.
 - **Made for WittyMediaServer 0.10.** Module API 7, a Rust module process and a reader view. The 0.9 files (`module.json`, `integration.json`, `sdui.json`, the SDUI kit, `register.ts`) are gone: `witty.json`, `api.json`, `settings.json` and `screens.json` take their place.
 - **The module takes comics apart itself** (`crates/witty-comic`, `crates/wittycomics`): a CBZ is read where it lies, with ranged reads of the server's file; RAR, 7-Zip and TAR comics are copied into the module's cache and read by a child process of the module's own program; DjVu pages are drawn by the server's DjVuLibre tools, a few at a time.
 - **The scan** claims comic files, reads ComicInfo.xml (series, number, volume, year, writer, summary, age rating, manga) and sets a comic's poster from its first page or the page ComicInfo.xml calls the cover.
