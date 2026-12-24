@@ -7,6 +7,10 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 
 ### What's new
 
+- **The shelf opens on Series.**
+- **The whole first page is the cover**, whatever its shape, and small preview pictures in an archive are not pages.
+- **Covers come after a later scan too:** each book left without one is offered one when a scan of its library finishes.
+- **A cover that can't be made is said in the server's log**, once for each file, with the reason.
 - **With no books library the shelf says so**, and an administrator has a button to add one.
 - **Made for WittyMediaServer 0.10.** Module API 7, a Rust module process and a reader view. The 0.9 files (`module.json`, `integration.json`, `sdui.json`, the SDUI kit, `register.ts`) are gone: `witty.json`, `api.json`, `settings.json` and `screens.json` take their place.
 - **The module takes comics apart itself** (`crates/witty-comic`, `crates/wittycomics`): a CBZ is read where it lies, with ranged reads of the server's file; RAR, 7-Zip and TAR comics are copied into the module's cache and read by a child process of the module's own program; DjVu pages are drawn by the server's DjVuLibre tools, a few at a time.

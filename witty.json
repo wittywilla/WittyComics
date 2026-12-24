@@ -149,6 +149,10 @@
         "wake": true
       },
       {
+        "type": "library.scan.finished",
+        "wake": true
+      },
+      {
         "type": "library.item.added",
         "wake": true,
         "kinds": [

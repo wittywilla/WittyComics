@@ -393,7 +393,9 @@ impl Comics {
         let source = page.bytes.clone();
         let made = blocking(move || Ok(witty_comic::convert::poster_jpeg(&source, POSTER_WIDTH, POSTER_HEIGHT))).await?;
         if let Some(jpeg) = made {
-            return Ok(Some((Page { bytes: jpeg, content_type: "image/jpeg" }, o.key.clone())));
+            // Seen whole on a card, whatever the page's shape.
+            let (content_type, bytes) = blocking(move || Ok(crate::whole::on_a_card(jpeg))).await?;
+            return Ok(Some((Page { bytes, content_type }, o.key.clone())));
         }
         if page.bytes.len() > POSTER_MAX {
             return Ok(None);

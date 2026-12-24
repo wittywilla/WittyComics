@@ -11,6 +11,7 @@
 pub mod comics;
 pub mod files;
 pub mod model;
+pub mod noted;
 pub mod ranges;
 pub mod routes;
 pub mod scan;
@@ -19,6 +20,7 @@ mod shelf_tests;
 pub mod sources;
 pub mod state;
 pub mod this;
+mod whole;
 
 // Reading, the data model and its storage are the core crate's; the module is what stands between it and the server.
 pub use witty_comic::{comicinfo, export, named, places, shelf, store};
