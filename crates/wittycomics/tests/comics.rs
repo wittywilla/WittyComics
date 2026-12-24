@@ -222,6 +222,29 @@ async fn the_cover_is_the_first_page_or_the_one_comicinfo_names() {
     assert_eq!(c.cover(&h, "nothing").await.unwrap_err().status, 404);
 }
 
+#[tokio::test]
+async fn a_plain_binding_gives_way_to_the_first_drawing() {
+    let page = |drawn: bool| {
+        let picture = image::RgbImage::from_fn(200, 300, |x, y| match drawn && (40..160).contains(&x) && (60..200).contains(&y) {
+            true => image::Rgb([230, 220, 200]),
+            false => image::Rgb([90 + ((x * 7 + y * 13) % 11) as u8, 48, 20]),
+        });
+        let mut out = std::io::Cursor::new(Vec::new());
+        picture.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    };
+    let (binding, drawing) = (page(false), page(true));
+    let (s, d) = (Server::new(), tempfile::tempdir().unwrap());
+    s.put("1", book("a.cbz", zip(&[("1.png", &binding), ("2.png", &binding), ("3.png", &drawing)])));
+    // Nothing drawn in the first five: the first stays.
+    let late: Vec<_> = (1..=6).map(|n| (format!("{n}.png"), if n == 6 { &drawing } else { &binding })).collect();
+    s.put("2", book("b.cbz", zip(&late.iter().map(|(n, p)| (n.as_str(), p.as_slice())).collect::<Vec<_>>())));
+    let (h, c) = (host(&s), comics(d.path()));
+    let drawn = |bytes: &[u8]| image::load_from_memory(bytes).unwrap().to_rgb8().pixels().any(|p| p.0[1] > 180);
+    assert!(drawn(&c.cover(&h, "1").await.unwrap().unwrap().0.bytes));
+    assert!(!drawn(&c.cover(&h, "2").await.unwrap().unwrap().0.bytes));
+}
+
 fn describe_of(item: &str) -> Describe {
     Describe { item: item.into(), library: "1".into(), kind: "book".into(), path: "comic.cbz".into(), ..Default::default() }
 }

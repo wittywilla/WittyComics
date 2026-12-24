@@ -7,6 +7,8 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 
 ### What's new
 
+- A plain first page gives way to the first of the next few with a drawing; a picture lying beside a comic stays its cover.
+- Comics already in the library get their covers when the module is updated.
 - **The shelf opens on Series.**
 - **The whole first page is the cover**, whatever its shape, and small preview pictures in an archive are not pages.
 - **Covers come after a later scan too:** each book left without one is offered one when a scan of its library finishes.

@@ -27,7 +27,11 @@
 use serde::Deserialize;
 use serde_json::Value;
 use std::process::ExitCode;
-use std::sync::{Arc, OnceLock};
+use std::sync::{
+    Arc, OnceLock,
+    atomic::{AtomicUsize, Ordering},
+};
+use std::time::Duration;
 use witty::{
     Cx, Module, Problem, events,
     host::ListItemsParams,
@@ -118,44 +122,73 @@ async fn offer(app: &App, host: &Arc<dyn Hosting>, pictures: &ClientPictures, db
     }
 }
 
-/// One walk of a library at a time.
+/// One walk at a time, and how many are asked for: the server leaves the module running while there are any.
 static WALK: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+static WALKING: AtomicUsize = AtomicUsize::new(0);
 
-/// A scan finished: each comic of that library with no poster is offered one, so that none waits for its file to change.
-/// The work goes on after the event is answered; what a stop leaves over is done after the next scan.
-async fn scanned(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
-    let Some(library) = event.data.get("library").and_then(Value::as_str).map(str::to_owned) else { return Ok(()) };
+/// How many titles a walk asks the server for at once, and how long it rests after one and after that many, so that
+/// a small computer hardly notices it.
+const BATCH: i64 = 20;
+const REST: Duration = Duration::from_millis(200);
+const BETWEEN: Duration = Duration::from_secs(2);
+
+/// Offers a cover to each title with no picture of its own: of one library, or of every books library. The work goes
+/// on after the call that asked for it is answered.
+fn walk(app: Arc<App>, cx: &Cx, library: Option<String>) {
     let client = cx.host_as_module().clone();
-    let host: Arc<dyn Hosting> = ClientHost::module(&cx);
+    let host: Arc<dyn Hosting> = ClientHost::module(cx);
+    WALKING.fetch_add(1, Ordering::SeqCst);
     tokio::spawn(async move {
-        let Ok(_one) = WALK.acquire().await else { return };
-        let pictures = ClientPictures(client.clone());
-        let mut ask = ListItemsParams { library: Some(library), limit: Some(200), ..Default::default() };
-        loop {
-            let Ok(page) = client.list_items(&ask).await else { return };
-            for item in page.items {
-                if item.pictures.as_ref().is_some_and(|p| p.poster.is_some()) || !heard(Some(&item.kind)) {
-                    continue;
+        if let Ok(_one) = WALK.acquire().await {
+            let pictures = ClientPictures(client.clone());
+            let kind = library.is_none().then(|| "books".to_owned());
+            let mut ask = ListItemsParams { library, library_kind: kind, limit: Some(BATCH), ..Default::default() };
+            'walk: loop {
+                let Ok(page) = client.list_items(&ask).await else { break };
+                for item in page.items {
+                    if item.pictures.as_ref().is_some_and(|p| p.poster.is_some()) {
+                        continue;
+                    }
+                    if !heard(Some(&item.kind)) {
+                        continue;
+                    }
+                    let Ok(_turn) = POSTERS.acquire().await else { break 'walk };
+                    let Ok(db) = app.state.db() else { break 'walk };
+                    // It has no picture, whatever was once made of its file.
+                    if db.put_poster_key(&item.id, "").is_err() {
+                        break 'walk;
+                    }
+                    match offer(&app, &host, &pictures, &db, &item.id).await {
+                        // A server that refuses one refuses them all.
+                        Some(Poster::Refused) => break 'walk,
+                        Some(Poster::Set) => app.shelves.clear(),
+                        _ => {}
+                    }
+                    tokio::time::sleep(REST).await;
                 }
-                let Ok(_turn) = POSTERS.acquire().await else { return };
-                let Ok(db) = app.state.db() else { return };
-                // It has no picture, whatever was once made of its file.
-                if db.put_poster_key(&item.id, "").is_err() {
-                    return;
+                match page.next {
+                    Some(next) if ask.cursor.as_ref() != Some(&next) => ask.cursor = Some(next),
+                    _ => break,
                 }
-                match offer(&app, &host, &pictures, &db, &item.id).await {
-                    // A server that refuses one refuses them all.
-                    Some(Poster::Refused) => return,
-                    Some(Poster::Set) => app.shelves.clear(),
-                    _ => {}
-                }
-            }
-            match page.next {
-                Some(next) if ask.cursor.as_ref() != Some(&next) => ask.cursor = Some(next),
-                _ => return,
+                tokio::time::sleep(BETWEEN).await;
             }
         }
+        WALKING.fetch_sub(1, Ordering::SeqCst);
     });
+}
+
+/// A scan finished: what it left without a cover is offered one, so that none waits for its file to change.
+async fn scanned(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
+    if let Some(library) = event.data.get("library").and_then(Value::as_str) {
+        walk(app, &cx, Some(library.to_owned()));
+    }
+    Ok(())
+}
+
+/// This version took over from another: the titles already there get their covers with nobody doing anything.
+async fn upgraded(app: Arc<App>, cx: Cx) -> Result<(), Problem> {
+    NOTED.get_or_init(|| Noted::new(witty::data())).look_again();
+    walk(app, &cx, None);
     Ok(())
 }
 
@@ -238,6 +271,11 @@ async fn async_main() -> ExitCode {
         .event(events::LIBRARY_ITEM_ADDED, {
             let app = app.clone();
             move |cx, ev| poster(app.clone(), cx, ev)
+        })
+        .busy(|| WALKING.load(Ordering::SeqCst) > 0)
+        .upgrade({
+            let app = app.clone();
+            move |cx, _| upgraded(app.clone(), cx)
         })
         .event(events::LIBRARY_SCAN_FINISHED, move |cx, ev| scanned(i.clone(), cx, ev))
         .event(events::LIBRARY_ITEM_CHANGED, move |cx, ev| poster(e.clone(), cx, ev))

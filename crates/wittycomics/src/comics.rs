@@ -392,7 +392,18 @@ impl Comics {
         // A poster is a small picture: made from the page, or the page itself when it can't be decoded and is small.
         let source = page.bytes.clone();
         let made = blocking(move || Ok(witty_comic::convert::poster_jpeg(&source, POSTER_WIDTH, POSTER_HEIGHT))).await?;
-        if let Some(jpeg) = made {
+        if let Some(mut jpeg) = made {
+            // A plain binding or a blank leaf says nothing: the next page with a drawing does, if there is one soon.
+            if crate::whole::flat(&jpeg) {
+                for n in want + 1..crate::whole::LEAVES {
+                    let Ok(next) = self.page_of(host, item, &o, n).await else { break };
+                    let drawn = blocking(move || Ok(witty_comic::convert::poster_jpeg(&next.bytes, POSTER_WIDTH, POSTER_HEIGHT))).await?;
+                    if let Some(drawn) = drawn.filter(|d| !crate::whole::flat(d)) {
+                        jpeg = drawn;
+                        break;
+                    }
+                }
+            }
             // Seen whole on a card, whatever the page's shape.
             let (content_type, bytes) = blocking(move || Ok(crate::whole::on_a_card(jpeg))).await?;
             return Ok(Some((Page { bytes, content_type }, o.key.clone())));

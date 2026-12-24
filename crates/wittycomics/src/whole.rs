@@ -14,6 +14,23 @@ const HIGH: u32 = 900;
 /// The largest poster the server takes, in bytes.
 const MOST: usize = 2_000_000;
 
+/// How many of a book's first pages are looked at for one with a drawing.
+pub const LEAVES: usize = 5;
+
+/// Whether a page is nearly one flat colour, as a plain binding or a blank leaf is: all but one in a hundred of its
+/// pixels, made small, are close to the middle one.
+pub fn flat(jpeg: &[u8]) -> bool {
+    let Ok(page) = image::load_from_memory_with_format(jpeg, ImageFormat::Jpeg) else { return false };
+    let small = page.thumbnail(64, 96).to_rgb8();
+    let middle = [0, 1, 2].map(|c| {
+        let mut all: Vec<u8> = small.pixels().map(|p| p.0[c]).collect();
+        all.sort_unstable();
+        all.get(all.len() / 2).copied().unwrap_or_default()
+    });
+    let far = small.pixels().filter(|p| (0..3).any(|c| p.0[c].abs_diff(middle[c]) > 40)).count();
+    far * 100 < small.pixels().count()
+}
+
 /// The poster for a JPEG page: the page itself when it has a card's shape already (or can't be read), else a PNG of
 /// the whole page on a card. Gives the content type with the bytes.
 pub fn on_a_card(jpeg: Vec<u8>) -> (&'static str, Vec<u8>) {
