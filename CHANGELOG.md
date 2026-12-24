@@ -7,6 +7,7 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 
 ### What's new
 
+- **Settings read as plain words:** every choice has a name, and explanations are full sentences.
 - **The shelf opens on Series.**
 - **The whole first page is the cover**, whatever its shape, and small preview pictures in an archive are not pages.
 - **Covers come after a later scan too:** each book left without one is offered one when a scan of its library finishes.
