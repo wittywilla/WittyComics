@@ -5,42 +5,63 @@
     "layout": {
       "type": "string",
       "title": "Layout",
-      "description": "How a comic you haven't opened yet is laid out: one page at a time, a two-page spread, or one long strip to scroll. Each comic keeps what you choose while reading it.",
-      "enum": [
-        "single",
-        "double",
-        "strip"
-      ],
+      "description": "How a comic you haven't opened yet is laid out. Each comic keeps what you choose while reading it.",
       "default": "single",
       "x-witty-scope": "person",
-      "x-witty-group": "For a comic you haven't opened yet",
-      "x-witty-page": "comics"
+      "x-witty-group": "New comics",
+      "x-witty-page": "comics",
+      "oneOf": [
+        {
+          "const": "single",
+          "title": "One page"
+        },
+        {
+          "const": "double",
+          "title": "Two pages side by side"
+        },
+        {
+          "const": "strip",
+          "title": "One long strip to scroll"
+        }
+      ]
     },
     "direction": {
       "type": "string",
-      "title": "Direction",
-      "description": "Left to right, or right to left for manga. A comic that says which it is (manga marked right to left, or kept in a folder called manga) opens as it says.",
-      "enum": [
-        "ltr",
-        "rtl"
-      ],
+      "title": "Reading direction",
+      "description": "Which way the pages turn in a comic you haven't opened yet. A comic marked as manga, or kept in a folder called manga, opens right to left.",
       "default": "ltr",
       "x-witty-scope": "person",
-      "x-witty-group": "For a comic you haven't opened yet",
-      "x-witty-page": "comics"
+      "x-witty-group": "New comics",
+      "x-witty-page": "comics",
+      "oneOf": [
+        {
+          "const": "ltr",
+          "title": "Left to right"
+        },
+        {
+          "const": "rtl",
+          "title": "Right to left (manga)"
+        }
+      ]
     },
     "fit": {
       "type": "string",
-      "title": "Fit",
-      "description": "Whether a page is as tall as the screen, or as wide as it.",
-      "enum": [
-        "height",
-        "width"
-      ],
+      "title": "Page size",
+      "description": "How large a page is drawn in a comic you haven't opened yet.",
       "default": "height",
       "x-witty-scope": "person",
-      "x-witty-group": "For a comic you haven't opened yet",
-      "x-witty-page": "comics"
+      "x-witty-group": "New comics",
+      "x-witty-page": "comics",
+      "oneOf": [
+        {
+          "const": "height",
+          "title": "As tall as the screen"
+        },
+        {
+          "const": "width",
+          "title": "As wide as the screen"
+        }
+      ]
     }
   },
   "additionalProperties": false

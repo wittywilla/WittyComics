@@ -93,9 +93,9 @@ test('every route the view calls is one api.json documents, and the host\'s four
 test('settings.json has the choices prefs.ts reads, for each person, with the same defaults', () => {
   const s = json('settings.json').properties
   assert.deepEqual(Object.keys(s).sort(), ['direction', 'fit', 'layout'])
-  assert.deepEqual(s.layout.enum, [...MODES])
-  assert.deepEqual(s.direction.enum, [...DIRS])
-  assert.deepEqual(s.fit.enum, [...FITS])
+  assert.deepEqual(s.layout.oneOf.map((c) => c.const), [...MODES])
+  assert.deepEqual(s.direction.oneOf.map((c) => c.const), [...DIRS])
+  assert.deepEqual(s.fit.oneOf.map((c) => c.const), [...FITS])
   assert.deepEqual([s.layout.default, s.direction.default, s.fit.default], [DEF.mode, DEF.dir, DEF.fit])
   for (const [k, v] of Object.entries(s)) {
     assert.equal(v['x-witty-scope'], 'person', `${k} is each person's own`)
@@ -123,3 +123,10 @@ test('screens.json shows something to everyone, with nothing to show, and uses t
   assert.equal(screens.settings, undefined, 'settings come from settings.json')
 })
 
+test('every setting reads as plain words and every choice has a name', () => {
+  for (const [key, p] of Object.entries(json('settings.json').properties)) {
+    assert.equal(p.enum, undefined, `${key}: choices are oneOf, each with a title`)
+    for (const c of p.oneOf ?? []) assert.ok(c.title?.trim(), `${key}: ${c.const} has a title`)
+    assert.doesNotMatch(p.description ?? '', /choices:|\(Group|Key[A-Z]/, key)
+  }
+})
