@@ -7,6 +7,7 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 
 ### What's new
 
+- A first page that can’t be read gives no cover instead of a broken picture.
 - **Settings read as plain words:** every choice has a name, and explanations are full sentences.
 - A plain first page gives way to the first of the next few with a drawing; a picture lying beside a comic stays its cover.
 - Comics already in the library get their covers when the module is updated.

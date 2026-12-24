@@ -24,7 +24,7 @@ async fn a_tar_comic_is_taken_apart_by_the_modules_own_program() {
     s.put("5", vec![("Strip.cbt".into(), tar(&files))]);
     s.put(
         "6",
-        vec![("Strip.cbt".into(), tar(&[("ComicInfo.xml", b"<ComicInfo><Series>Made Up</Series></ComicInfo>"), ("a.png", &pages[0])]))],
+        vec![("Strip.cbt".into(), tar(&[("ComicInfo.xml", b"<ComicInfo><Series>Made Up</Series></ComicInfo>"), ("a.png", &drawing(100))]))],
     );
     let (h, c) = (host(&s), comics(d.path()));
     assert_eq!(c.info(&h, "5").await.unwrap(), 12);
@@ -34,5 +34,5 @@ async fn a_tar_comic_is_taken_apart_by_the_modules_own_program() {
     assert_eq!(c.page(&h, "5", 12).await.unwrap_err().code, "nopage");
     // ComicInfo.xml of a TAR comes out through the child too, and so does its cover.
     assert_eq!(c.comic_info(&h, "6").await.unwrap().unwrap().series, "Made Up");
-    assert_eq!(c.cover(&h, "6").await.unwrap().unwrap().0.bytes, pages[0]);
+    assert_eq!(tone(&c.cover(&h, "6").await.unwrap().unwrap().0.bytes), 100);
 }

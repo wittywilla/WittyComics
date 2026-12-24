@@ -204,18 +204,18 @@ async fn a_damaged_djvu_book_says_so_and_stops_no_scan() {
 
 #[tokio::test]
 async fn the_cover_is_the_first_page_or_the_one_comicinfo_names() {
-    let (p0, p1, p2) = (png(0, 900), png(1, 900), png(2, 900));
+    let (p0, p1, p2) = (drawing(50), drawing(100), drawing(200));
     let info = br#"<ComicInfo><Pages><Page Image="0"/><Page Image="2" Type="FrontCover"/></Pages></ComicInfo>"#;
     let (s, d) = (Server::new(), tempfile::tempdir().unwrap());
     s.put("1", book("a.cbz", zip(&[("1.png", &p0), ("2.png", &p1), ("3.png", &p2), ("ComicInfo.xml", info)])));
     s.put("2", book("b.cbz", zip(&[("1.png", &p0), ("2.png", &p1)])));
-    // A first page that is too large, and one a browser can't show: no poster, and no failure.
+    // A first page that is damaged, and one that can't be read: no poster, and no failure.
     s.put("3", book("c.cbz", zip(&[("1.png", &png(9, POSTER_MAX + 10))])));
     s.put("4", book("d.cbz", zip(&[("1.jxl", &noise(9, 500))])));
     s.put("5", book("e.cbz", zip(&[("notes.txt", b"no pages")])));
     let (h, c) = (host(&s), comics(d.path()));
-    assert_eq!(c.cover(&h, "1").await.unwrap().unwrap().0.bytes, p2);
-    assert_eq!(c.cover(&h, "2").await.unwrap().unwrap().0.bytes, p0);
+    assert_eq!(tone(&c.cover(&h, "1").await.unwrap().unwrap().0.bytes), 200);
+    assert_eq!(tone(&c.cover(&h, "2").await.unwrap().unwrap().0.bytes), 50);
     for item in ["3", "4", "5"] {
         assert!(c.cover(&h, item).await.unwrap().is_none(), "{item}");
     }
@@ -309,12 +309,13 @@ fn db() -> Db {
 #[tokio::test]
 async fn a_comic_gets_its_poster_once_and_an_admins_picture_stays() {
     let (s, d, pics, db) = (Server::new(), tempfile::tempdir().unwrap(), Puts::default(), db());
-    s.put("1", book("a.cbz", zip(&[("1.png", &png(1, 900)), ("2.png", &png(2, 900))])));
+    s.put("1", book("a.cbz", zip(&[("1.png", &drawing(50)), ("2.png", &drawing(100))])));
     s.put("2", book("b.epub", vec![1, 2, 3]));
-    s.put("3", book("c.cbz", zip(&[("1.png", &png(1, 700))])));
+    s.put("3", book("c.cbz", zip(&[("1.png", &drawing(150))])));
     let (h, c) = (host(&s), comics(d.path()));
     assert_eq!(scan::poster(&c, &h, &pics, &db, "1").await.unwrap(), Poster::Set);
-    assert_eq!(pics.put.lock().unwrap()[0], ("1".to_string(), "image/png".to_string(), 908));
+    let first = pics.put.lock().unwrap()[0].clone();
+    assert_eq!((first.0.as_str(), first.1.as_str()), ("1", "image/jpeg"));
     // The put changes the item, and the change is heard: nothing more is done for the same file.
     assert_eq!(scan::poster(&c, &h, &pics, &db, "1").await.unwrap(), Poster::Same);
     assert_eq!(pics.put.lock().unwrap().len(), 1);
@@ -325,12 +326,12 @@ async fn a_comic_gets_its_poster_once_and_an_admins_picture_stays() {
     assert_eq!(scan::poster(&c, &h, &pics, &db, "3").await.unwrap(), Poster::Kept);
     assert_eq!(scan::poster(&c, &h, &pics, &db, "3").await.unwrap(), Poster::Same);
     // The comic changed (a new file under the same item): its poster is made again.
-    s.put("1", book("a.cbz", zip(&[("1.png", &png(7, 900))])));
+    s.put("1", book("a.cbz", zip(&[("1.png", &drawing(250))])));
     *pics.answer.lock().unwrap() = None;
     let c2 = comics(d.path()); // a new process has forgotten what it learned of the file
     assert_eq!(scan::poster(&c2, &h, &pics, &db, "1").await.unwrap(), Poster::Set);
     // A host that won't take pictures for this item (not one it let the module claim) isn't remembered as done.
-    s.put("4", book("d.cbz", zip(&[("1.png", &png(4, 700))])));
+    s.put("4", book("d.cbz", zip(&[("1.png", &drawing(100))])));
     *pics.answer.lock().unwrap() = Some(Put::Refused);
     assert_eq!(scan::poster(&c, &h, &pics, &db, "4").await.unwrap(), Poster::Refused);
     assert_eq!(scan::poster(&c, &h, &pics, &db, "4").await.unwrap(), Poster::Refused);

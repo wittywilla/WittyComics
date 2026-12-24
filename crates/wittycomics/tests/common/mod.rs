@@ -104,6 +104,22 @@ pub fn png(tag: u32, n: usize) -> Vec<u8> {
     v
 }
 
+/// A real page of one tone of red with a dark square, which a poster can be made of.
+pub fn drawing(red: u8) -> Vec<u8> {
+    let page = image::RgbImage::from_fn(200, 300, |x, y| {
+        image::Rgb(if (40..120).contains(&x) && (60..180).contains(&y) { [0, 0, 0] } else { [red, 120, 120] })
+    });
+    let mut out = std::io::Cursor::new(Vec::new());
+    page.write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+/// The tone of red of a poster made from [`drawing`], to the nearest 50.
+pub fn tone(poster: &[u8]) -> u8 {
+    let red = image::load_from_memory(poster).unwrap().to_rgb8().get_pixel(5, 5).0[0];
+    (red + 25) / 50 * 50
+}
+
 pub fn jpeg(tag: u32, n: usize) -> Vec<u8> {
     let mut v = vec![0xff, 0xd8, 0xff, 0xe0];
     v.extend(noise(tag, n));
