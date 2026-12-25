@@ -124,7 +124,7 @@ impl fmt::Display for Error {
             Error::NoSpace => "There isn't enough free disk space to unpack this.",
             Error::Unavailable => "This archive couldn't be read.",
             Error::TimedOut => "Reading this took too long and was stopped.",
-            Error::Cancelled => "Reading this was cancelled.",
+            Error::Cancelled => "Reading this was canceled.",
             Error::NoSuchPage => "There is no such page.",
             Error::PageTooBig => "This page is too large to be shown.",
             Error::Picture => "This page is not a picture that can be shown as it is.",
