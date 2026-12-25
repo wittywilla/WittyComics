@@ -7,6 +7,7 @@ What changed in WittyComics, newest first. What changed before it had a reposito
 
 ### What's new
 
+- **The strip of pages opens above the page bar**, not cut off under the title, and its button sits beside the page count.
 - The reader takes the look's button corner, and light or dark with it.
 - What the comic reader says on its black page can be read in the light look too.
 - A first page that can’t be read gives no cover instead of a broken picture.

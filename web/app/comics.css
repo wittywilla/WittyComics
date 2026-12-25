@@ -37,7 +37,7 @@
 .comic button:focus-visible, .comic input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tv-mode .comic button:focus-visible, .tv-mode .comic input:focus-visible { outline-width: 5px; }
 /* The page strip: the pages around the one shown, as small pictures to go to. */
-.comic-thumbs-bar { position: absolute; left: 0; right: 0; bottom: calc(var(--sp-16) + var(--sp-4)); padding: var(--sp-2) var(--sp-4); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(8px); z-index: 2; }
+.comic-thumbs-bar { position: absolute; left: 0; right: 0; bottom: 7.5rem; padding: var(--sp-2) var(--sp-4); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(8px); z-index: 2; }
 .comic-thumbs { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: thin; padding: var(--sp-1); }
 .thumb { position: relative; flex: 0 0 auto; width: 56px; height: 80px; padding: 0; border: 2px solid var(--bg-4); border-radius: var(--radius); background: var(--bg-3); color: var(--fg); overflow: hidden; cursor: pointer; }
 .thumb.on { border-color: var(--accent); }
