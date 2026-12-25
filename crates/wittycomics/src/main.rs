@@ -27,21 +27,28 @@
 use serde::Deserialize;
 use serde_json::Value;
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{
+    Arc, OnceLock,
+    atomic::{AtomicUsize, Ordering},
+};
+use std::time::Duration;
 use witty::{
     Cx, Module, Problem, events,
+    host::ListItemsParams,
     module::{BackupPrepared, Describe, Described, Event, Identified, Identify, Uninstall},
 };
 use wittycomics::{
     CACHE,
-    comics::Comics,
+    comics::{Comics, is_comic_name},
     files,
     model::{self, Fail},
+    noted::Noted,
     ranges::{ClientHost, Hosting},
     routes::{self, App},
     scan::{self, ClientPictures, Poster},
     sources::{self, Shelves},
     state,
+    store::Db,
 };
 
 /// What an event of an item says.
@@ -56,6 +63,9 @@ struct ItemChange {
 /// One poster at a time: a scan that adds a shelf of comics sends an event for each, and each is
 /// a look into a comic.
 static POSTERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+
+/// What has been said of comics with no poster.
+static NOTED: OnceLock<Noted> = OnceLock::new();
 
 /// An account was deleted, or an item removed: what the module kept of it goes too.
 async fn forget(app: Arc<App>, event: Event) -> Result<(), Problem> {
@@ -81,12 +91,104 @@ async fn poster(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
     let host: Arc<dyn Hosting> = ClientHost::module(&cx);
     let pictures = ClientPictures(cx.host_as_module().clone());
     let db = app.state.db()?;
-    match scan::poster(&app.comics, &host, &pictures, &db, &change.item).await {
-        Ok(Poster::Refused) => tracing::warn!(cat = "scan", "the server wouldn't take a poster for a comic of its own library"),
-        Ok(_) => {}
-        // A comic that can't be read has no poster; the scan's other work is not its to stop.
-        Err(f) => tracing::debug!(cat = "scan", code = f.code, "no poster was made"),
+    offer(&app, &host, &pictures, &db, &change.item).await;
+    Ok(())
+}
+
+/// Gives a comic its poster, and says once why one has none. A comic that can't be read is left: the scan's other work
+/// is not its to stop.
+async fn offer(app: &App, host: &Arc<dyn Hosting>, pictures: &ClientPictures, db: &Db, item: &str) -> Option<Poster> {
+    let files = host.files(item).await.ok()?;
+    let file = files.first().filter(|f| is_comic_name(&f.name) || is_comic_name(&f.path))?;
+    let noted = NOTED.get_or_init(|| Noted::new(witty::data()));
+    if noted.hopeless(item, file.size) {
+        return None;
     }
+    let say = |reason: &str, hopeless: bool| noted.warn(item, &file.name, file.size, reason, hopeless);
+    match scan::poster(&app.comics, host, pictures, db, item).await {
+        Ok(done) => {
+            match done {
+                Poster::NoPicture => say("no page of it could be made into a poster", true),
+                Poster::Refused => say("the server refused the picture", false),
+                _ => false,
+            };
+            Some(done)
+        }
+        // Only a file that is wrong in itself stays wrong.
+        Err(f) => {
+            say(&f.message, f.status == 422);
+            None
+        }
+    }
+}
+
+/// One walk at a time, and how many are asked for: the server leaves the module running while there are any.
+static WALK: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+static WALKING: AtomicUsize = AtomicUsize::new(0);
+
+/// How many titles a walk asks the server for at once, and how long it rests after one and after that many, so that
+/// a small computer hardly notices it.
+const BATCH: i64 = 20;
+const REST: Duration = Duration::from_millis(200);
+const BETWEEN: Duration = Duration::from_secs(2);
+
+/// Offers a cover to each title with no picture of its own: of one library, or of every books library. The work goes
+/// on after the call that asked for it is answered.
+fn walk(app: Arc<App>, cx: &Cx, library: Option<String>) {
+    let client = cx.host_as_module().clone();
+    let host: Arc<dyn Hosting> = ClientHost::module(cx);
+    WALKING.fetch_add(1, Ordering::SeqCst);
+    tokio::spawn(async move {
+        if let Ok(_one) = WALK.acquire().await {
+            let pictures = ClientPictures(client.clone());
+            let kind = library.is_none().then(|| "books".to_owned());
+            let mut ask = ListItemsParams { library, library_kind: kind, limit: Some(BATCH), ..Default::default() };
+            'walk: loop {
+                let Ok(page) = client.list_items(&ask).await else { break };
+                for item in page.items {
+                    if item.pictures.as_ref().is_some_and(|p| p.poster.is_some()) {
+                        continue;
+                    }
+                    if !heard(Some(&item.kind)) {
+                        continue;
+                    }
+                    let Ok(_turn) = POSTERS.acquire().await else { break 'walk };
+                    let Ok(db) = app.state.db() else { break 'walk };
+                    // It has no picture, whatever was once made of its file.
+                    if db.put_poster_key(&item.id, "").is_err() {
+                        break 'walk;
+                    }
+                    match offer(&app, &host, &pictures, &db, &item.id).await {
+                        // A server that refuses one refuses them all.
+                        Some(Poster::Refused) => break 'walk,
+                        Some(Poster::Set) => app.shelves.clear(),
+                        _ => {}
+                    }
+                    tokio::time::sleep(REST).await;
+                }
+                match page.next {
+                    Some(next) if ask.cursor.as_ref() != Some(&next) => ask.cursor = Some(next),
+                    _ => break,
+                }
+                tokio::time::sleep(BETWEEN).await;
+            }
+        }
+        WALKING.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// A scan finished: what it left without a cover is offered one, so that none waits for its file to change.
+async fn scanned(app: Arc<App>, cx: Cx, event: Event) -> Result<(), Problem> {
+    if let Some(library) = event.data.get("library").and_then(Value::as_str) {
+        walk(app, &cx, Some(library.to_owned()));
+    }
+    Ok(())
+}
+
+/// This version took over from another: the titles already there get their covers with nobody doing anything.
+async fn upgraded(app: Arc<App>, cx: Cx) -> Result<(), Problem> {
+    NOTED.get_or_init(|| Noted::new(witty::data())).look_again();
+    walk(app, &cx, None);
     Ok(())
 }
 
@@ -156,7 +258,7 @@ async fn async_main() -> ExitCode {
         shelves: Shelves::default(),
         prints: Default::default(),
     });
-    let [a, c, d, e, f, g, h] = std::array::from_fn::<Arc<App>, 7, _>(|_| app.clone());
+    let [a, c, d, e, f, g, h, i] = std::array::from_fn::<Arc<App>, 8, _>(|_| app.clone());
     share(sources::register(Module::new(), &app), &app)
         .routes(routes::router(app.clone()))
         .identify(|_, r: Identify| async move { Ok::<Identified, Problem>(scan::identify(&r)) })
@@ -170,6 +272,12 @@ async fn async_main() -> ExitCode {
             let app = app.clone();
             move |cx, ev| poster(app.clone(), cx, ev)
         })
+        .busy(|| WALKING.load(Ordering::SeqCst) > 0)
+        .upgrade({
+            let app = app.clone();
+            move |cx, _| upgraded(app.clone(), cx)
+        })
+        .event(events::LIBRARY_SCAN_FINISHED, move |cx, ev| scanned(i.clone(), cx, ev))
         .event(events::LIBRARY_ITEM_CHANGED, move |cx, ev| poster(e.clone(), cx, ev))
         .backup(move |_| {
             let app = f.clone();

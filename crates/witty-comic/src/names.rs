@@ -58,7 +58,10 @@ where
         let n = n.as_ref();
         let low = n.to_lowercase();
         let base = low.rsplit('/').next().unwrap_or(&low);
-        if low.starts_with("__macosx") || low.contains("/.") || base.starts_with('.') {
+        // What archivers leave behind, and small copies of pages kept beside them.
+        let aside = low.split('/').rev().skip(1).any(|d| matches!(d, "__macosx" | "@eadir" | "thumbs" | "thumbnails"));
+        let small = matches!(base.split('.').next(), Some("thumb" | "thumbnail"));
+        if aside || small || low.contains("/.") || base.starts_with('.') {
             continue;
         }
         if comic_page_ext(&low) {
@@ -164,5 +167,23 @@ impl ListCache {
             lists.clear();
         }
         lists.insert(key.to_string(), (mtime, pages));
+    }
+}
+
+#[cfg(test)]
+mod first_page_tests {
+    #[test]
+    fn the_first_page_is_the_first_picture_in_natural_order() {
+        let names = [
+            "__MACOSX/a/000.jpg",
+            "a/__MACOSX/000.jpg",
+            "Thumbs/000.jpg",
+            "a/thumbnail.jpg",
+            ".hidden.jpg",
+            "ComicInfo.xml",
+            "a/10.jpg",
+            "a/2.jpg",
+        ];
+        assert_eq!(super::page_names(names), ["a/2.jpg", "a/10.jpg"]);
     }
 }

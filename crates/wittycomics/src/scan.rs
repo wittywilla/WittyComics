@@ -13,6 +13,7 @@ use serde_json::json;
 use std::sync::Arc;
 use witty::{
     HostClient,
+    host::GetItemParams,
     module::{Describe, Described, Identified, Identify},
 };
 use witty_comic::describe::in_manga_folder;
@@ -81,12 +82,24 @@ pub enum Put {
 pub trait Pictures: Send + Sync {
     /// Sets an item's poster.
     fn put_poster<'a>(&'a self, item: &'a str, content_type: &'a str, bytes: Vec<u8>) -> Fut<'a, Result<Put, Fail>>;
+
+    /// Whether an item has a picture already.
+    fn has_poster<'a>(&'a self, _item: &'a str) -> Fut<'a, bool> {
+        Box::pin(async { false })
+    }
 }
 
 /// The server's `putItemPicture`, as the module.
 pub struct ClientPictures(pub HostClient);
 
 impl Pictures for ClientPictures {
+    fn has_poster<'a>(&'a self, item: &'a str) -> Fut<'a, bool> {
+        Box::pin(async move {
+            let it = self.0.get_item(item, &GetItemParams::default()).await;
+            it.is_ok_and(|i| i.pictures.is_some_and(|p| p.poster.is_some()))
+        })
+    }
+
     fn put_poster<'a>(&'a self, item: &'a str, content_type: &'a str, bytes: Vec<u8>) -> Fut<'a, Result<Put, Fail>> {
         Box::pin(async move {
             match self.0.put_item_picture(item, "poster", content_type, bytes).await {
@@ -126,6 +139,10 @@ pub async fn poster(comics: &Comics, host: &Arc<dyn Hosting>, pictures: &dyn Pic
     let o = comics.open(host, item).await?;
     if db.poster_key(item)?.as_deref() == Some(o.key.as_str()) {
         return Ok(Poster::Same);
+    }
+    // A picture that isn't one made here, such as one lying beside the file, was put there on purpose and stays.
+    if db.poster_key(item)?.is_none_or(|k| k.is_empty()) && pictures.has_poster(item).await {
+        return Ok(Poster::Kept);
     }
     let Some((page, key)) = comics.cover(host, item).await? else { return Ok(Poster::NoPicture) };
     let put = pictures.put_poster(item, page.content_type, page.bytes).await?;

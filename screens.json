@@ -15,8 +15,51 @@
         "hasLibrary": "books"
       },
       "ttlSeconds": 10,
-      "description": "The bookshelf: what the person is reading, the next comic of each series, and tabs for every comic, what they are reading and have finished, series, writers and formats, each with search.",
+      "description": "The bookshelf: what the person is reading, the next comic of each series, and tabs for the series, every comic, what they are reading and have finished, writers and formats, each with search.",
       "sections": [
+        {
+          "id": "none",
+          "component": "Notice",
+          "props": {
+            "text": "There is no books library yet. An administrator adds one, and its comics appear here.",
+            "tone": "info"
+          },
+          "when": {
+            "not": {
+              "hasLibrary": "books"
+            },
+            "admin": false
+          }
+        },
+        {
+          "id": "none-admin",
+          "component": "Notice",
+          "props": {
+            "text": "There is no books library yet. Add one, choose Books as its kind and the folders your files are in.",
+            "tone": "info"
+          },
+          "when": {
+            "not": {
+              "hasLibrary": "books"
+            },
+            "admin": true
+          }
+        },
+        {
+          "id": "add-library",
+          "component": "Button",
+          "props": {
+            "label": "Add a books library",
+            "icon": "plus",
+            "to": "/settings/libraries"
+          },
+          "when": {
+            "not": {
+              "hasLibrary": "books"
+            },
+            "admin": true
+          }
+        },
         {
           "id": "continue",
           "component": "Shelf",
@@ -54,10 +97,45 @@
           "id": "tabs",
           "component": "Tabs",
           "props": {
-            "default": "all",
+            "default": "series",
             "style": "tabs"
           },
           "children": [
+            {
+              "id": "series",
+              "component": "Tab",
+              "props": {
+                "label": "Series",
+                "icon": "collection"
+              },
+              "children": [
+                {
+                  "id": "find-all-series",
+                  "component": "SearchBox",
+                  "props": {
+                    "placeholder": "Search the series",
+                    "target": "all-series"
+                  }
+                },
+                {
+                  "id": "all-series",
+                  "component": "Grid",
+                  "props": {
+                    "title": "",
+                    "cardStyle": "book",
+                    "empty": "message",
+                    "emptyText": "No series",
+                    "emptyHint": "A series shows here when its comics say which one they are in."
+                  },
+                  "source": {
+                    "type": "wittycomics.groups",
+                    "by": "series",
+                    "library": "$of",
+                    "filterable": true
+                  }
+                }
+              ]
+            },
             {
               "id": "all",
               "component": "Tab",
@@ -117,7 +195,8 @@
                       "label": "Open the library scan",
                       "to": "/page/wittycomics-admin",
                       "when": {
-                        "admin": true
+                        "admin": true,
+                        "hasLibrary": "books"
                       }
                     }
                   },
@@ -159,7 +238,8 @@
                       "label": "Open the library scan",
                       "to": "/page/wittycomics-admin",
                       "when": {
-                        "admin": true
+                        "admin": true,
+                        "hasLibrary": "books"
                       }
                     }
                   },
@@ -243,41 +323,6 @@
               ]
             },
             {
-              "id": "series",
-              "component": "Tab",
-              "props": {
-                "label": "Series",
-                "icon": "collection"
-              },
-              "children": [
-                {
-                  "id": "find-all-series",
-                  "component": "SearchBox",
-                  "props": {
-                    "placeholder": "Search the series",
-                    "target": "all-series"
-                  }
-                },
-                {
-                  "id": "all-series",
-                  "component": "Grid",
-                  "props": {
-                    "title": "",
-                    "cardStyle": "book",
-                    "empty": "message",
-                    "emptyText": "No series",
-                    "emptyHint": "A series shows here when its comics say which one they are in."
-                  },
-                  "source": {
-                    "type": "wittycomics.groups",
-                    "by": "series",
-                    "library": "$of",
-                    "filterable": true
-                  }
-                }
-              ]
-            },
-            {
               "id": "authors",
               "component": "Tab",
               "props": {
@@ -333,7 +378,8 @@
                       "label": "Open the library scan",
                       "to": "/page/wittycomics-admin",
                       "when": {
-                        "admin": true
+                        "admin": true,
+                        "hasLibrary": "books"
                       }
                     }
                   },
