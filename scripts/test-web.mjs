@@ -130,3 +130,11 @@ test('every setting reads as plain words and every choice has a name', () => {
     assert.doesNotMatch(p.description ?? '', /choices:|\(Group|Key[A-Z]/, key)
   }
 })
+
+test('every size and colour the page asks for has a value', () => {
+  // As the page is built, with the kit it shares; the look's own come from the bridge, the last two from the components.
+  const css = [...['web/app/comics.css', 'web/app/failed.css'].map((f) => readFileSync(join(root, f), 'utf8')), ...['reader.css', 'kit.css'].map((f) => join(root, 'node_modules/@wittywilla/wittyink/kit', f)).filter(existsSync).map((f) => readFileSync(f, 'utf8'))].join('\n')
+  const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]))
+  for (const name of ['--surface', '--surface-raised', '--text', '--text-muted', '--accent', '--on-accent', '--border', '--field', '--danger', '--focus', '--radius', '--control-radius', '--font', '--heading-font', '--dot', '--depth']) defined.add(name)
+  for (const [, name] of css.matchAll(/var\((--[a-z0-9-]+)/g)) assert.ok(defined.has(name), `${name} is used and never given a value`)
+})
