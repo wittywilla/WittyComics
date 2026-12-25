@@ -17,7 +17,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Field, IconBack, IconBookmark, IconNext, IconNotes, IconPrev, IconSettings, NotesFiles, Range, Sheet, useAnnotations, useHost } from '@wittywilla/wittyink'
+import { Field, IconBack, IconBookmark, IconNext, IconNotes, IconPrev, IconSettings, NotesFiles, Range, remoteKey, Sheet, useAnnotations, useHost } from '@wittywilla/wittyink'
 import './comics.css'
 import { Bookmarks } from './Bookmarks'
 import type { Finishing } from './place'
@@ -217,6 +217,8 @@ export default function ComicReader() {
       const fwd = p.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = p.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
       if (['Escape', 'GoBack', 'BrowserBack', 'Back', 'XF86Back'].includes(e.key)) { e.preventDefault(); if (panel) setPanel(null); else close() }
       else if (panel || e.ctrlKey || e.metaKey || e.altKey) return
+      else if (document.documentElement.classList.contains('tv-mode') && !t?.closest?.('.comic-thumbs')
+        && remoteKey(e, poke, () => (p.mode === 'strip' ? strip.current : root.current)?.focus({ preventScroll: true }), p.mode === 'strip')) e.preventDefault()
       else if (e.key === 'b') { e.preventDefault(); toggleMark.current() }
       else if (inControl) {
         // In the bars the arrows move between the buttons; down goes back to the page.

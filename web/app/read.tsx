@@ -20,7 +20,11 @@ let witty: Awaited<ReturnType<typeof connect>> | undefined
 async function open() {
   let format = ''
   try {
-    if (!witty) { witty = await connect(); listen(witty as never) }
+    if (!witty) {
+      witty = await connect()
+      listen(witty as never)
+      document.documentElement.classList.toggle('tv-mode', witty.hello.device === 'tv')
+    }
     format = String(witty.params?.format ?? '')
     const { call } = witty
     const base = await keepPlace((op, args) => call(op, args), String(witty.params?.item ?? ''), await readerHost(witty))
