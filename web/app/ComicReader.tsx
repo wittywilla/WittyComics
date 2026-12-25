@@ -322,8 +322,9 @@ export default function ComicReader() {
           <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? 1 : -1)} aria-label={p.dir === 'rtl' ? 'Next page' : 'Previous page'}><IconPrev /></button>
           <Range min={0} max={Math.max(0, pages - 1)} value={first} label="Page" valueText={`Page ${first + 1} of ${pages}`} dir={p.dir} onChange={setPage} />
           <button className="ibtn" onClick={() => go(p.dir === 'rtl' ? -1 : 1)} aria-label={p.dir === 'rtl' ? 'Previous page' : 'Next page'}><IconNext /></button>
-          <button type="button" className={'btn sm' + (thumbs ? ' on' : '')} aria-pressed={thumbs} onClick={() => setThumbs((t) => !t)}>Pages</button>
-          <div className="rd-foot-info"><b>{shown.length > 1 ? `${Math.min(...shown) + 1}–${Math.max(...shown) + 1}` : first + 1}</b><span>of {pages}</span></div>
+          <div className="rd-foot-info"><b>{shown.length > 1 ? `${Math.min(...shown) + 1}–${Math.max(...shown) + 1}` : first + 1}</b><span>of {pages}</span>
+            <button type="button" className={'btn sm' + (thumbs ? ' on' : '')} aria-pressed={thumbs} onClick={() => setThumbs((t) => !t)}>Pages</button>
+          </div>
         </div>
       )}
       {p.mode !== 'strip' && thumbs && (bar || panel) && (
