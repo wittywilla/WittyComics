@@ -108,6 +108,18 @@
     }
   ],
   "extends": {
+    "menus": [
+      {
+        "id": "wittycomics-admin",
+        "menu": "admin",
+        "label": "Comics reader",
+        "icon": "comic",
+        "admin": true,
+        "run": {
+          "page": "wittycomics-admin"
+        }
+      }
+    ],
     "readers": [
       {
         "formats": [

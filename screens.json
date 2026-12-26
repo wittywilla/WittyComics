@@ -799,7 +799,7 @@
     {
       "id": "wittycomics-admin",
       "kind": "custom",
-      "title": "Comics and manga",
+      "title": "Comics reader",
       "icon": "comic",
       "description": "For administrators: what the comic reader opens and how, Everyone else sees what it is and a way to their books.",
       "scope": "wittycomics",
@@ -1182,21 +1182,6 @@
       },
       "placement": {
         "phone": "more"
-      }
-    },
-    {
-      "id": "wittycomics-admin",
-      "label": "Comics and manga",
-      "icon": "comic",
-      "type": "page",
-      "page": "wittycomics-admin",
-      "when": {
-        "admin": true,
-        "hasLibrary": "books"
-      },
-      "placement": {
-        "phone": "more",
-        "tv": "hidden"
       }
     }
   ]
