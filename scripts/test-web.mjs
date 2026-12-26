@@ -108,11 +108,9 @@ test('screens.json shows something to everyone, with nothing to show, and uses t
   assert.equal(screens.module, manifest.id)
   assert.deepEqual(manifest.ui.documents, ['screens.json'])
   assert.equal(screens.views, undefined, 'a module\'s views are in witty.json')
-  assert.deepEqual(screens.pages.map((p) => p.id), ['wittycomics', 'wittycomics-book', 'wittycomics-series', 'wittycomics-author', 'wittycomics-format', 'wittycomics-genre', 'wittycomics-admin'])
-  const admin = screens.pages.find((p) => p.id === 'wittycomics-admin')
-  assert.equal(admin.kind, 'custom')
-  assert.ok(admin.sections.some((x) => x.component === 'Text' && !x.when), 'text for everyone, with no library and for non-administrators')
-  assert.ok(admin.sections.some((x) => x.component === 'Button' && !x.when), 'something a remote can select, always there')
+  assert.deepEqual(screens.pages.map((p) => p.id), ['wittycomics', 'wittycomics-book', 'wittycomics-series', 'wittycomics-author', 'wittycomics-format', 'wittycomics-genre'])
+  // Adding and scanning a library is in the server's own Settings, Libraries: no second place for it.
+  assert.equal(manifest.extends.menus, undefined)
   // The names in the SDK's schemas/sdui/9/catalogue/icons.json (at the pinned revision).
   const icons = ["album", "artist", "audiobook", "book", "calendar", "chart", "check", "clock", "close", "collection", "comic", "devices", "disc", "download", "expand", "filter", "fire", "folder", "game", "globe", "grid", "guide", "heart", "history", "home", "info", "kids", "library", "list", "live", "mic", "more", "movie", "music", "photo", "play", "plug", "plus", "podcast", "radio", "record", "search", "settings", "share", "show", "shuffle", "sort", "sparkles", "star", "tv", "user", "users", "video", "warning"]
   const named = new Set()

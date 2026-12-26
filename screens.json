@@ -11,9 +11,6 @@
       "title": "Comics",
       "icon": "comic",
       "scope": "wittycomics",
-      "when": {
-        "hasLibrary": "books"
-      },
       "ttlSeconds": 10,
       "description": "The bookshelf: what the person is reading, the next comic of each series, and tabs for the series, every comic, what they are reading and have finished, writers and formats, each with search.",
       "sections": [
@@ -21,7 +18,7 @@
           "id": "none",
           "component": "Notice",
           "props": {
-            "text": "There is no books library yet. An administrator adds one, and its comics appear here.",
+            "text": "Your comics show here once an administrator adds a books library.",
             "tone": "info"
           },
           "when": {
@@ -35,7 +32,7 @@
           "id": "none-admin",
           "component": "Notice",
           "props": {
-            "text": "There is no books library yet. Add one, choose Books as its kind and the folders your files are in.",
+            "text": "Comics shows the comics from your libraries, by series, with your place in each one. To start, add a library: choose Books as its kind, then the folders your files are in.",
             "tone": "info"
           },
           "when": {
@@ -51,7 +48,8 @@
           "props": {
             "label": "Add a books library",
             "icon": "plus",
-            "to": "/settings/libraries"
+            "to": "/settings/libraries",
+            "variant": "primary"
           },
           "when": {
             "not": {
@@ -75,6 +73,9 @@
             "show": "reading",
             "library": "$of",
             "limit": 20
+          },
+          "when": {
+            "hasLibrary": "books"
           }
         },
         {
@@ -91,6 +92,9 @@
             "show": "next",
             "library": "$of",
             "limit": 20
+          },
+          "when": {
+            "hasLibrary": "books"
           }
         },
         {
@@ -124,8 +128,16 @@
                     "title": "",
                     "cardStyle": "book",
                     "empty": "message",
-                    "emptyText": "No series",
-                    "emptyHint": "A series shows here when its comics say which one they are in."
+                    "emptyText": "No series yet",
+                    "emptyHint": "Comics show here by series, and all of them are under All comics. To add some, put CBZ, CBR, CB7, CBT or DjVu files in a books library's folders, then scan it.",
+                    "emptyAction": {
+                      "label": "Open Libraries",
+                      "to": "/settings/libraries",
+                      "when": {
+                        "admin": true,
+                        "hasLibrary": "books"
+                      }
+                    }
                   },
                   "source": {
                     "type": "wittycomics.groups",
@@ -192,8 +204,8 @@
                     "emptyText": "No comics here",
                     "emptyHint": "Add CBZ, CBR, CB7, CBT or DjVu files to a books library's folders, then scan it. If you are searching, change the search or the filters.",
                     "emptyAction": {
-                      "label": "Open the library scan",
-                      "to": "/page/wittycomics-admin",
+                      "label": "Open Libraries",
+                      "to": "/settings/libraries",
                       "when": {
                         "admin": true,
                         "hasLibrary": "books"
@@ -235,8 +247,8 @@
                     "emptyText": "No comics here",
                     "emptyHint": "Add CBZ, CBR, CB7, CBT or DjVu files to a books library's folders, then scan it.",
                     "emptyAction": {
-                      "label": "Open the library scan",
-                      "to": "/page/wittycomics-admin",
+                      "label": "Open Libraries",
+                      "to": "/settings/libraries",
                       "when": {
                         "admin": true,
                         "hasLibrary": "books"
@@ -275,7 +287,7 @@
                     "title": "",
                     "cardStyle": "book",
                     "empty": "message",
-                    "emptyText": "Nothing begun",
+                    "emptyText": "Nothing started yet",
                     "emptyHint": "Open a comic, and it shows here with how far you are."
                   },
                   "source": {
@@ -375,8 +387,8 @@
                     "emptyText": "No comics here",
                     "emptyHint": "Add CBZ, CBR, CB7, CBT or DjVu files to a books library's folders, then scan it.",
                     "emptyAction": {
-                      "label": "Open the library scan",
-                      "to": "/page/wittycomics-admin",
+                      "label": "Open Libraries",
+                      "to": "/settings/libraries",
                       "when": {
                         "admin": true,
                         "hasLibrary": "books"
@@ -427,7 +439,10 @@
                 }
               ]
             }
-          ]
+          ],
+          "when": {
+            "hasLibrary": "books"
+          }
         }
       ]
     },
@@ -523,7 +538,7 @@
     {
       "id": "wittycomics-series",
       "kind": "custom",
-      "title": "{title}",
+      "title": "{name}",
       "icon": "collection",
       "scope": "wittycomics",
       "when": {
@@ -592,7 +607,7 @@
     {
       "id": "wittycomics-author",
       "kind": "custom",
-      "title": "{title}",
+      "title": "{name}",
       "icon": "user",
       "scope": "wittycomics",
       "when": {
@@ -661,7 +676,7 @@
     {
       "id": "wittycomics-format",
       "kind": "custom",
-      "title": "{title}",
+      "title": "{name}",
       "icon": "folder",
       "scope": "wittycomics",
       "when": {
@@ -730,7 +745,7 @@
     {
       "id": "wittycomics-genre",
       "kind": "custom",
-      "title": "{title}",
+      "title": "{name}",
       "icon": "filter",
       "scope": "wittycomics",
       "when": {
@@ -792,34 +807,6 @@
             "genre": "$item",
             "library": "$of",
             "filterable": true
-          }
-        }
-      ]
-    },
-    {
-      "id": "wittycomics-admin",
-      "kind": "custom",
-      "title": "Comics reader",
-      "icon": "comic",
-      "description": "For administrators: what the comic reader opens and how, Everyone else sees what it is and a way to their books.",
-      "scope": "wittycomics",
-      "sections": [
-        {
-          "id": "about",
-          "component": "Text",
-          "props": {
-            "role": "body",
-            "text": "Comics are CBZ, CBR, CB7, CBT and DjVu files in a books library, and the reader opens them page by page, as a spread or as a strip."
-          }
-        },
-        {
-          "id": "open",
-          "component": "Button",
-          "props": {
-            "label": "Open the reader's settings",
-            "icon": "settings",
-            "variant": "secondary",
-            "to": "/settings"
           }
         }
       ]
