@@ -9,7 +9,7 @@
   "status": "beta",
   "api": "7",
   "server": ">=0.10.0-alpha <0.11.0",
-  "summary": "Comics and manga: pages, spreads, vertical strips, either reading direction.",
+  "summary": "Read comics and manga as single pages, spreads or strips, in either direction",
   "description": "docs/description.md",
   "icon": "icon.svg",
   "categories": [
@@ -18,11 +18,11 @@
   "permissions": [
     {
       "capability": "data",
-      "why": "Keeps each person's annotations and reader settings in a database of its own, and the comics it takes apart for a while in a cache."
+      "why": "To keep your notes and reader settings, and pages unpacked from a comic for a while."
     },
     {
       "capability": "features.use",
-      "why": "Asks WittyInk, when it is installed, for the handwriting and highlight choices a person has made, so one setting covers every reader.",
+      "why": "To use your handwriting and highlight choices from WittyInk, so one setting covers every reader.",
       "features": [
         "reader.ink"
       ]
@@ -30,28 +30,28 @@
     {
       "capability": "history.read",
       "optional": true,
-      "why": "Shows on the shelf which comics a person has begun or finished in another reader or app. Without it, the shelf knows only what was read here."
+      "why": "To show on the shelf which comics you began or finished in another reader or app."
     },
     {
       "capability": "history.write",
       "optional": true,
-      "why": "Marks a comic as finished or not read in the server's own history when a person says so on the shelf."
+      "why": "To mark a comic as finished or not read when you say so on the shelf."
     },
     {
       "capability": "library.read",
-      "why": "Lists the files of a comic for the person who opens it, so a comic is read only by people who may see it."
+      "why": "To find your comics and show each one only to people who may see it."
     },
     {
       "capability": "library.write",
-      "why": "Sets the poster of a comic from its first page. It changes nothing else."
+      "why": "To use a comic's cover or first page as its picture."
     },
     {
       "capability": "media.read",
-      "why": "Reads a comic's file, a few bytes at a time, to count its pages and give each page to the reader."
+      "why": "To count a comic's pages and show them to you."
     },
     {
       "capability": "programs",
-      "why": "Starts its own program to read RAR, 7-Zip, TAR and DjVu files apart from the rest of the module, so a damaged one can't bring it down.",
+      "why": "To open CBR, CB7, CBT and DjVu files apart from everything else, so a damaged file can't bring the reader down.",
       "programs": [
         "main"
       ],
@@ -67,7 +67,7 @@
       "features": [
         "notes.comic"
       ],
-      "why": "Gives WittyInk a person's own notes in comics when that person opens the page of all their notes, saves them or brings them back from a file."
+      "why": "To show your comic notes with all your other notes in WittyInk, and save or bring them back."
     }
   ],
   "processes": {
