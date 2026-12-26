@@ -1183,21 +1183,6 @@
       "placement": {
         "phone": "more"
       }
-    },
-    {
-      "id": "wittycomics-admin",
-      "label": "Comics and manga",
-      "icon": "comic",
-      "type": "page",
-      "page": "wittycomics-admin",
-      "when": {
-        "admin": true,
-        "hasLibrary": "books"
-      },
-      "placement": {
-        "phone": "more",
-        "tv": "hidden"
-      }
     }
   ]
 }
